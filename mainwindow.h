@@ -9,6 +9,7 @@
 #include <QListView>       // НОВОЕ (ЛР5): View для списка
 #include <QStringListModel>// НОВОЕ (ЛР5): Модель данных
 #include "widgets.h"
+#include "progresswidget.h" // НОВОЕ (ЛР6)
 
 class MainWindow : public QWidget
 {
@@ -72,6 +73,8 @@ private:
 
     QTimer m_autoSaveTimer;
     QList<QWidget*> m_trackedFields;
+    ProgressWidget *m_progressWidget; // НОВОЕ (ЛР6)
+    void updateProgress(); // НОВОЕ (ЛР6)
 };
 
 #endif // MAINWINDOW_H

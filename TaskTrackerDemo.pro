@@ -11,9 +11,11 @@ TEMPLATE = app
 SOURCES += \
     main.cpp \
     mainwindow.cpp \
+    progresswidget.cpp \
     taskdelegate.cpp
 
 HEADERS += \
     mainwindow.h \
+    progresswidget.h \
     taskdelegate.h \
     widgets.h

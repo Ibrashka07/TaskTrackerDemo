@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 #include "taskdelegate.h" // НОВОЕ (ЛР5)
+#include "progresswidget.h" // НОВОЕ (ЛР6)
 
 #include <QDateTime>
 #include <QDebug>
@@ -10,7 +11,7 @@
 #include <QMessageBox> // НОВОЕ (ЛР5): для подтверждения удаления
 
 MainWindow::MainWindow(QWidget *parent)
-    : QWidget(parent), m_model(nullptr), m_view(nullptr)
+    : QWidget(parent), m_model(nullptr), m_view(nullptr), m_progressWidget(nullptr)
 {
     setupUi();
     setupAutoSave();
@@ -30,7 +31,7 @@ void MainWindow::resizeEvent(QResizeEvent *event)
 
 void MainWindow::setupUi()
 {
-    setWindowTitle("Трекер задач: ЛР5 (Model-View)");
+    setWindowTitle("Трекер задач: ЛР6 (QPainter)");
     resize(700, 600);
     setObjectName("MainWindow");
 
@@ -68,6 +69,20 @@ void MainWindow::setupUi()
     m_rootLayout->addLayout(m_addTaskForm.data());
 
     // ============================================================
+    // НОВОЕ (ЛР6): КАСТОМНЫЙ ВИДЖЕТ (QPainter)
+    // ============================================================
+    m_progressWidget = new ProgressWidget(this);
+    auto *progressRow = new QHBoxLayout();
+    progressRow->addWidget(m_progressWidget);
+    progressRow->addStretch(); // Прижимаем виджет влево
+    m_rootLayout->addLayout(progressRow);
+
+    // Привязываем обновление прогресса к изменениям в модели
+    connect(m_model, &QStringListModel::rowsInserted, this, &MainWindow::updateProgress);
+    connect(m_model, &QStringListModel::rowsRemoved, this, &MainWindow::updateProgress);
+    connect(m_model, &QStringListModel::modelReset, this, &MainWindow::updateProgress);
+
+    // ============================================================
     // НОВОЕ (ЛР5): MODEL-VIEW ВМЕСТО ПАНЕЛИ ЗАДАЧ
     // ============================================================
     // ЗАЩИТА: Создаем МОДЕЛЬ (источник данных) и наполняем её.
@@ -86,6 +101,7 @@ void MainWindow::setupUi()
     // View забирает всё свободное место (адаптивность ЛР4).
     m_view->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     m_rootLayout->addWidget(m_view, 1);
+
 
     // ============================================================
     // НИЖНЯЯ ПАНЕЛЬ КНОПОК (ЛР4 + ЛР5)
@@ -135,6 +151,24 @@ void MainWindow::setupUi()
     });
 
     m_trackedFields = { m_taskNameInput.data(), m_view, m_addBtn.data(), m_deleteBtn.data() };
+
+    // Первичное обновление прогресса
+    updateProgress();
+}
+
+// ============================================================
+// НОВОЕ (ЛР6): Обновление прогресс-бара
+// ============================================================
+void MainWindow::updateProgress()
+{
+    if (!m_progressWidget) return;
+
+    int total = m_model->rowCount();
+    // Для демонстрации: считаем, что все задачи выполнены, кроме последней.
+    // В реальном проекте здесь была бы логика проверки выполненных задач.
+    int completed = (total > 0) ? total - 1 : 0;
+
+    m_progressWidget->setProgress(completed, total);
 }
 
 // ============================================================
@@ -156,6 +190,8 @@ void MainWindow::addItem()
     m_taskNameInput->clear();
     m_taskNameInput->setFocus();
     setStatus(QString("Добавлено. Всего задач: %1").arg(m_model->rowCount()));
+
+    updateProgress(); // ЛР6
 }
 
 void MainWindow::removeSelected()
@@ -175,6 +211,8 @@ void MainWindow::removeSelected()
         // ЗАЩИТА: Удаляем строку ИЗ МОДЕЛИ. View перерисуется сам.
         m_model->removeRow(current.row());
         setStatus("Задача удалена.");
+
+        updateProgress(); // ЛР6
     }
 }
 
@@ -190,6 +228,8 @@ void MainWindow::clearAll()
     if (reply == QMessageBox::Yes) {
         m_model->setStringList({}); // Очистка модели
         setStatus("Список очищен.");
+
+        updateProgress(); // ЛР6
     }
 }
 
