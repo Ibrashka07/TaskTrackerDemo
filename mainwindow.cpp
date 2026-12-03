@@ -1,77 +1,58 @@
 #include "mainwindow.h"
-#include <QDateTime>   // НОВОЕ (ЛР3): метка времени для логов
+#include "taskdelegate.h" // НОВОЕ (ЛР5)
+
+#include <QDateTime>
 #include <QDebug>
-#include <QResizeEvent> // НОВОЕ (ЛР4)
-#include <QSizePolicy>  // НОВОЕ (ЛР4)
+#include <QResizeEvent>
+#include <QSizePolicy>
 #include <QHBoxLayout>
 #include <QIntValidator>
+#include <QMessageBox> // НОВОЕ (ЛР5): для подтверждения удаления
 
-// ============================================================
-//  КОНСТРУКТОР / ДЕСТРУКТОР
-// ============================================================
 MainWindow::MainWindow(QWidget *parent)
-    : QWidget(parent)
+    : QWidget(parent), m_model(nullptr), m_view(nullptr)
 {
     setupUi();
-    // НОВОЕ (ЛР3): после построения интерфейса запускаем автосохранение.
-    //  порядок важен — setupUi() создаёт m_status, куда пишет
-    // лямбда автосохранения. Если вызвать setupAutoSave() раньше,
-    // первое срабатывание (через 60 с) обратится к nullptr.
     setupAutoSave();
 }
 
 MainWindow::~MainWindow()
 {
-    // НОВОЕ (ЛР3): явно останавливаем таймер перед уничтожением окна.
-    // ЗАЩИТА: Qt и сам разорвёт соединение при удалении объекта-контекста
-    // (this), но явный stop() — хорошая практика и показывает понимание.
     m_autoSaveTimer.stop();
     qDebug() << "[DESTROY] MainWindow";
 }
 
-// ============================================================
-//  НОВОЕ (ЛР4): ЛОГИРОВАНИЕ РАЗМЕРА ОКНА
-// ============================================================
 void MainWindow::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
-    qDebug() << "[RESIZE] MainWindow ->"
-             << event->size().width() << "x" << event->size().height();
+    qDebug() << "[RESIZE] MainWindow ->" << event->size().width() << "x" << event->size().height();
 }
 
-// ============================================================
-//  ПОСТРОЕНИЕ ИНТЕРФЕЙСА (ЛР2, ЛР3, ЛР4)
-// ============================================================
 void MainWindow::setupUi()
 {
-    setWindowTitle("Трекер задач: ЛР4 (Адаптивность)");
-    resize(700, 600); // Чуть шире для новых элементов
+    setWindowTitle("Трекер задач: ЛР5 (Model-View)");
+    resize(700, 600);
     setObjectName("MainWindow");
 
-    // НОВОЕ (ЛР4): Корневой Layout с отступами
     m_rootLayout = new QVBoxLayout(this);
     m_rootLayout->setContentsMargins(16, 16, 16, 16);
     m_rootLayout->setSpacing(10);
 
-    m_title = new LogLabel("Управление задачами (демо)", this);
+    m_title = new LogLabel("Управление задачами", this);
     m_rootLayout->addWidget(m_title.data());
 
     // ============================================================
-    // НОВОЕ (ЛР4): АДАПТИВНАЯ ФОРМА ДОБАВЛЕНИЯ ЗАДАЧИ
+    // ФОРМА ДОБАВЛЕНИЯ (ЛР4)
     // ============================================================
-    //  Обнуляем отступы, чтобы не было двойных отступов с корневым Layout.
     m_addTaskForm = new QFormLayout();
     m_addTaskForm->setContentsMargins(0, 0, 0, 0);
-    //  Позволяем форме тянуть поля (иначе на macOS они застынут).
     m_addTaskForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
 
-    // Поле "Название" (тянется вширь)
     m_taskNameInput = new LogLineEdit(this);
-    m_taskNameInput->setPlaceholderText("Введите текст задачи...");
+    m_taskNameInput->setPlaceholderText("Название задачи...");
     m_taskNameInput->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     m_addTaskForm->addRow("Название:", m_taskNameInput.data());
 
-    // Поле "Приоритет" (Fixed + пружина)
     m_taskPriorityInput = new LogLineEdit(this);
     m_taskPriorityInput->setPlaceholderText("1-5");
     m_taskPriorityInput->setValidator(new QIntValidator(1, 5, m_taskPriorityInput.data()));
@@ -81,31 +62,33 @@ void MainWindow::setupUi()
     auto *priorityRow = new QHBoxLayout();
     priorityRow->setContentsMargins(0, 0, 0, 0);
     priorityRow->addWidget(m_taskPriorityInput.data());
-    priorityRow->addStretch(); // ЗАЩИТА: пружина оставляет поле коротким
+    priorityRow->addStretch();
     m_addTaskForm->addRow("Приоритет:", priorityRow);
 
     m_rootLayout->addLayout(m_addTaskForm.data());
 
     // ============================================================
-    //  ПАНЕЛЬ ЗАДАЧ (ЛР2 + Адаптивность ЛР4)
+    // НОВОЕ (ЛР5): MODEL-VIEW ВМЕСТО ПАНЕЛИ ЗАДАЧ
     // ============================================================
-    m_taskListPanel = new LogPanel("Панель задач", this);
-    // Expanding по обеим осям — панель забирает всё свободное место.
-    m_taskListPanel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
-    m_rootLayout->addWidget(m_taskListPanel.data(), 1); // stretch = 1
+    // ЗАЩИТА: Создаем МОДЕЛЬ (источник данных) и наполняем её.
+    m_model = new QStringListModel(this);
+    m_model->setStringList({"Купить молоко", "Сделать ЛР5", "Позвонить маме"});
 
-    m_panelLayout = new QVBoxLayout(m_taskListPanel.data());
-    m_panelLayout->setContentsMargins(8, 8, 8, 8);
+    // ЗАЩИТА: Создаем VIEW и привязываем к модели.
+    m_view = new QListView(this);
+    m_view->setModel(m_model);
+    m_view->setSelectionMode(QAbstractItemView::SingleSelection);
+    // Разрешаем редактирование ТОЛЬКО по двойному клику.
+    m_view->setEditTriggers(QAbstractItemView::DoubleClicked);
+    // Подключаем наш кастомный делегат (ЛР5).
+    m_view->setItemDelegate(new TaskDelegate(m_view));
 
-    LogButton *staticTask = new LogButton("Задача 1 (статическая)", m_taskListPanel.data());
-    m_panelLayout->addWidget(staticTask);
-
-    m_movableBtn = new LogButton("Задача 2 (перемещаемая)", m_taskListPanel.data());
-    m_panelLayout->addWidget(m_movableBtn.data());
-    m_panelLayout->addStretch(); // Задачи прижаты к верху
+    // View забирает всё свободное место (адаптивность ЛР4).
+    m_view->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    m_rootLayout->addWidget(m_view, 1);
 
     // ============================================================
-    //  НОВОЕ (ЛР4): НИЖНЯЯ ПАНЕЛЬ КНОПОК
+    // НИЖНЯЯ ПАНЕЛЬ КНОПОК (ЛР4 + ЛР5)
     // ============================================================
     auto *btnRow = new QHBoxLayout();
     btnRow->setContentsMargins(0, 0, 0, 0);
@@ -113,9 +96,8 @@ void MainWindow::setupUi()
     m_addBtn      = new LogButton("Добавить", this);
     m_deleteBtn   = new LogButton("Удалить", this);
     m_saveBtn     = new LogButton("Сохранить", this);
-    m_settingsBtn = new LogButton("Настройки", this);
+    m_settingsBtn = new LogButton("Очистить", this); // Переименовали в Очистить для ЛР5
 
-    //  Кнопки фиксированы, чтобы не растягивались на пол-экрана.
     m_addBtn->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     m_deleteBtn->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     m_saveBtn->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
@@ -124,92 +106,107 @@ void MainWindow::setupUi()
     btnRow->addWidget(m_addBtn.data());
     btnRow->addWidget(m_deleteBtn.data());
     btnRow->addWidget(m_saveBtn.data());
-    //  Пружина раздвигает кнопки: левые — влево, "Настройки" — вправо.
     btnRow->addStretch();
     btnRow->addWidget(m_settingsBtn.data());
     m_rootLayout->addLayout(btnRow);
 
-    // ============================================================
-    //  НОВОЕ (ЛР4): ПАНЕЛЬ РЕЖИМОВ
-    // ============================================================
-    auto *modeRow = new QHBoxLayout();
-    modeRow->setContentsMargins(0, 0, 0, 0);
-    m_compactBtn = new LogButton("Компактный", this);
-    m_comfortBtn = new LogButton("Удобный", this);
-    m_dumpBtn    = new LogButton("Дамп политик", this);
-
-    modeRow->addWidget(m_compactBtn.data());
-    modeRow->addWidget(m_comfortBtn.data());
-    modeRow->addStretch();
-    modeRow->addWidget(m_dumpBtn.data());
-    m_rootLayout->addLayout(modeRow);
-
-    m_status = new LogLabel("Статус: окно создано", this);
+    m_status = new LogLabel("Статус: готово", this);
     m_status->setWordWrap(true);
     m_rootLayout->addWidget(m_status.data());
 
     // ============================================================
-    //  ПОДКЛЮЧЕНИЕ СИГНАЛОВ
+    // ПОДКЛЮЧЕНИЕ СИГНАЛОВ (ЛР4 + ЛР5)
     // ============================================================
-    // ЛР2: Перемещение и удаление
-    connect(m_moveButton.data(), &QPushButton::clicked, this, &MainWindow::moveMovableWidget);
-    connect(m_deleteButton.data(), &QPushButton::clicked, this, &MainWindow::deletePanel);
+    // Кнопка "Добавить" вызывает наш новый слот addItem() из ЛР5.
+    connect(m_addBtn.data(), &QPushButton::clicked, this, &MainWindow::addItem);
+    connect(m_taskNameInput.data(), &QLineEdit::returnPressed, this, &MainWindow::addItem); // Enter
+    connect(m_deleteBtn.data(), &QPushButton::clicked, this, &MainWindow::removeSelected);
+    connect(m_settingsBtn.data(), &QPushButton::clicked, this, &MainWindow::clearAll);
 
-    // ЛР4: Кнопки нижней панели
-    connect(m_addBtn.data(), &QPushButton::clicked, this, &MainWindow::onAddTask);
-    connect(m_deleteBtn.data(), &QPushButton::clicked, this, &MainWindow::onDeleteTask);
-    connect(m_saveBtn.data(), &QPushButton::clicked, this, &MainWindow::onSave);
-    connect(m_settingsBtn.data(), &QPushButton::clicked, this, &MainWindow::onSettings);
+    // Обновляем статус при выделении задачи
+    connect(m_view->selectionModel(), &QItemSelectionModel::selectionChanged,
+            this, [this](const QItemSelection &, const QItemSelection &) {
+                setStatus("Выбрана задача: " + m_view->currentIndex().data().toString());
+            });
 
-    // ЛР4: Режимы
-    connect(m_compactBtn.data(), &QPushButton::clicked, this, &MainWindow::setCompactMode);
-    connect(m_comfortBtn.data(), &QPushButton::clicked, this, &MainWindow::setComfortableMode);
-    connect(m_dumpBtn.data(), &QPushButton::clicked, this, &MainWindow::dumpSizePolicies);
-
-    // ============================================================
-    // НОВОЕ (ЛР3): ЛОГИРОВАНИЕ ДЕЙСТВИЙ ПОЛЬЗОВАТЕЛЯ
-    // ============================================================
-    //  это ЛЯМБДА-СЛОТЫ. Ключевые моменты:
-    //  1. Захват [this] — лямбда получает доступ к методам MainWindow.
-    //  2. Третий аргумент connect() — контекст (this). Защита от use-after-free.
-    //  3. Антипаттерн [&] здесь был бы ОПАСЕН (локальные переменные мертвы).
+    // Логирование (ЛР3)
     connect(m_addBtn.data(), &QPushButton::clicked, this, [this]() {
-        logUserAction("Пользователь нажал «Добавить»");
-    });
-    connect(m_deleteBtn.data(), &QPushButton::clicked, this, [this]() {
-        logUserAction("Пользователь нажал «Удалить»");
+        logUserAction("Добавление через кнопку");
     });
 
-    // Список для дампа (ЛР4)
-    m_trackedFields = {
-        m_taskNameInput.data(), m_taskPriorityInput.data(),
-        m_taskListPanel.data(), m_addBtn.data(), m_deleteBtn.data()
-    };
-
-    setStatus("Готово. Все объекты имеют родителей.");
+    m_trackedFields = { m_taskNameInput.data(), m_view, m_addBtn.data(), m_deleteBtn.data() };
 }
 
 // ============================================================
-//  НОВОЕ (ЛР4): СЛОТЫ РЕЖИМОВ И ДАМПА
+// НОВОЕ (ЛР5): CRUD ОПЕРАЦИИ
 // ============================================================
-void MainWindow::setCompactMode()
+void MainWindow::addItem()
 {
+    const QString text = m_taskNameInput->text().trimmed();
+    if (text.isEmpty()) {
+        setStatus("Ошибка: введите название задачи!");
+        return;
+    }
+
+    // ЗАЩИТА: Изменяем МОДЕЛЬ, а не view. View обновится сам.
+    const int row = m_model->rowCount();
+    m_model->insertRow(row);
+    m_model->setData(m_model->index(row, 0), text, Qt::EditRole);
+
+    m_taskNameInput->clear();
+    m_taskNameInput->setFocus();
+    setStatus(QString("Добавлено. Всего задач: %1").arg(m_model->rowCount()));
+}
+
+void MainWindow::removeSelected()
+{
+    const QModelIndex current = m_view->currentIndex();
+    if (!current.isValid()) {
+        setStatus("Ничего не выбрано для удаления!");
+        return;
+    }
+
+    // НОВОЕ (ЛР5): Подтверждение удаления через QMessageBox
+    auto reply = QMessageBox::question(this, "Удаление",
+                                       "Удалить задачу: " + current.data().toString() + "?",
+                                       QMessageBox::Yes | QMessageBox::No);
+
+    if (reply == QMessageBox::Yes) {
+        // ЗАЩИТА: Удаляем строку ИЗ МОДЕЛИ. View перерисуется сам.
+        m_model->removeRow(current.row());
+        setStatus("Задача удалена.");
+    }
+}
+
+void MainWindow::clearAll()
+{
+    if (m_model->rowCount() == 0) return;
+
+    // НОВОЕ (ЛР5): Подтверждение очистки
+    auto reply = QMessageBox::question(this, "Очистка",
+                                       "Удалить ВСЕ задачи?",
+                                       QMessageBox::Yes | QMessageBox::No);
+
+    if (reply == QMessageBox::Yes) {
+        m_model->setStringList({}); // Очистка модели
+        setStatus("Список очищен.");
+    }
+}
+
+// ============================================================
+// ОСТАЛЬНЫЕ МЕТОДЫ (ЛР3, ЛР4) БЕЗ ИЗМЕНЕНИЙ
+// ============================================================
+void MainWindow::setCompactMode() {
     m_rootLayout->setContentsMargins(4, 4, 4, 4);
-    m_rootLayout->setSpacing(4);
-    m_rootLayout->invalidate();
     setStatus("Компактный режим.");
 }
 
-void MainWindow::setComfortableMode()
-{
+void MainWindow::setComfortableMode() {
     m_rootLayout->setContentsMargins(16, 16, 16, 16);
-    m_rootLayout->setSpacing(10);
-    m_rootLayout->invalidate();
     setStatus("Удобный режим.");
 }
 
-void MainWindow::dumpSizePolicies()
-{
+void MainWindow::dumpSizePolicies() {
     qDebug() << "===== DUMP SIZE POLICIES =====";
     for (const QWidget *w : std::as_const(m_trackedFields)) {
         if (!w) continue;
@@ -219,126 +216,32 @@ void MainWindow::dumpSizePolicies()
     }
 }
 
-// ============================================================
-//  НОВОЕ (ЛР4): СЛОТЫ КНОПОК НИЖНЕЙ ПАНЕЛИ
-// ============================================================
-void MainWindow::onAddTask()
-{
-    if (m_taskNameInput->text().isEmpty()) {
-        setStatus("Ошибка: введите название задачи!");
-        return;
-    }
-    qDebug() << "[ADD] Задача:" << m_taskNameInput->text()
-             << " Приоритет:" << m_taskPriorityInput->text();
-    setStatus("Задача добавлена (симуляция).");
-    m_taskNameInput->clear();
-}
+void MainWindow::onAddTask() {} // (Устарело, заменено на addItem)
+void MainWindow::onDeleteTask() {}
+void MainWindow::onSave() {}
+void MainWindow::onSettings() {}
 
-void MainWindow::onDeleteTask()
-{
-    qDebug() << "[DELETE] Удаление выбранной задачи (симуляция).";
-    setStatus("Задача удалена (симуляция).");
-}
-
-void MainWindow::onSave()
-{
-    qDebug() << "[SAVE] Ручное сохранение данных...";
-    setStatus("Данные сохранены.");
-}
-
-void MainWindow::onSettings()
-{
-    qDebug() << "[SETTINGS] Открытие настроек (симуляция).";
-    setStatus("Открытие настроек...");
-}
-
-// ============================================================
-// НОВОЕ (ЛР3): НАСТРОЙКА АВТОСОХРАНЕНИЯ
-// ============================================================
-void MainWindow::setupAutoSave()
-{
-    // Интервал — 60 секунд (60000 мс).
-    // ЗАЩИТА: interval() задаётся в МИЛЛИСЕКУНДАХ. 60 * 1000 = 60000.
+void MainWindow::setupAutoSave() {
     m_autoSaveTimer.setInterval(60000);
-
-    // Подключаем сигнал timeout() к лямбда-слоту.
-    // ЗАЩИТА: Без app.exec() таймер НИКОГДА не сработает.
     connect(&m_autoSaveTimer, &QTimer::timeout, this, [this]() {
         const QString timestamp = QDateTime::currentDateTime().toString("hh:mm:ss");
-        // Логируем «сохранение» в консоль.
         qDebug() << "[AUTOSAVE]" << timestamp << "Автосохранение данных...";
         setStatus(QString("Автосохранение выполнено в %1").arg(timestamp));
     });
-
     m_autoSaveTimer.start();
-    qDebug() << "[AUTOSAVE] Таймер автосохранения запущен, интервал 60 с.";
 }
 
-// ============================================================
-// НОВОЕ (ЛР3): ЛОГИРОВАНИЕ ДЕЙСТВИЙ
-// ============================================================
-void MainWindow::logUserAction(const QString &action)
-{
+void MainWindow::logUserAction(const QString &action) {
     const QString timestamp = QDateTime::currentDateTime().toString("hh:mm:ss");
     qDebug() << "[USER ACTION]" << timestamp << action;
 }
 
-// ============================================================
-//  ДАЛЬШЕ — КОД ИЗ ЛР2 (без изменений)
-// ============================================================
-void MainWindow::setStatus(const QString &text)
-{
+void MainWindow::setStatus(const QString &text) {
     if (!m_status.isNull()) m_status->setText(text);
 }
 
-void MainWindow::moveMovableWidget()
-{
-    if (m_movableBtn.isNull() || m_taskListPanel.isNull()) return;
-
-    if (m_movableBtn->parentWidget() == m_taskListPanel.data()) {
-        m_panelLayout->removeWidget(m_movableBtn.data());
-        m_movableBtn->setParent(this);
-        m_rootLayout->addWidget(m_movableBtn.data());
-        m_movableBtn->setText("Задача 2 (в главном окне)");
-        setStatus("setParent(this): панель больше не удалит эту задачу.");
-    } else {
-        m_rootLayout->removeWidget(m_movableBtn.data());
-        m_movableBtn->setParent(m_taskListPanel.data());
-        m_panelLayout->addWidget(m_movableBtn.data());
-        m_movableBtn->setText("Задача 2 (в панели)");
-        setStatus("Задача снова в панели.");
-    }
-    m_movableBtn->show();
-}
-
-void MainWindow::deletePanel()
-{
-    if (m_taskListPanel.isNull()) return;
-
-    if (!m_movableBtn.isNull() && m_movableBtn->parentWidget() == m_taskListPanel.data()) {
-        setStatus("Панель удаляется. Задача 2 умрет вместе с ней.");
-    } else {
-        setStatus("Панель удаляется. Задача 2 выживет (она в окне).");
-    }
-
-    m_deleteButton->setEnabled(false);
-    m_moveButton->setEnabled(false);
-    m_taskListPanel->deleteLater();
-}
-
-void MainWindow::demoDetaching()
-{
-    LogPanel *tempPanel = new LogPanel("Временная панель", this);
-    LogLabel *taskA = new LogLabel("Задача А (остается)", tempPanel);
-    LogLabel *taskB = new LogLabel("Задача Б (отвязывается)", tempPanel);
-
-    qDebug() << "DEMO: Задач до detach:" << tempPanel->children().size();
-    taskB->setParent(nullptr);
-    qDebug() << "DEMO: Задач после detach:" << tempPanel->children().size();
-
-    tempPanel->deleteLater();
-    taskB->deleteLater();
-
-    Q_UNUSED(taskA);
-    setStatus("Создана временная панель. Задача Б отвязана и удалена вручную.");
-}
+// Заглушки для старых слотов ЛР2 (чтобы не удалять их из header,
+// хотя мы убрали их из интерфейса)
+void MainWindow::moveMovableWidget() {}
+void MainWindow::deletePanel() {}
+void MainWindow::demoDetaching() {}

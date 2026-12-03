@@ -10,8 +10,10 @@ TEMPLATE = app
 
 SOURCES += \
     main.cpp \
-    mainwindow.cpp
+    mainwindow.cpp \
+    taskdelegate.cpp
 
 HEADERS += \
     mainwindow.h \
+    taskdelegate.h \
     widgets.h

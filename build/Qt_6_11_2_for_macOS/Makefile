@@ -53,9 +53,11 @@ OBJECTS_DIR   = ./
 ####### Files
 
 SOURCES       = ../../main.cpp \
-		../../mainwindow.cpp moc_mainwindow.cpp
+		../../mainwindow.cpp \
+		../../taskdelegate.cpp moc_mainwindow.cpp
 OBJECTS       = main.o \
 		mainwindow.o \
+		taskdelegate.o \
 		moc_mainwindow.o
 DIST          = /Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/features/spec_pre.prf \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/features/device_config.prf \
@@ -307,8 +309,10 @@ DIST          = /Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/features/spec_pr
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/features/yacc.prf \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/features/lex.prf \
 		../../../../TaskTrackerDemo.pro ../../mainwindow.h \
+		../../taskdelegate.h \
 		../../widgets.h ../../main.cpp \
-		../../mainwindow.cpp
+		../../mainwindow.cpp \
+		../../taskdelegate.cpp
 QMAKE_TARGET  = TaskTrackerDemo
 DESTDIR       = 
 TARGET        = TaskTrackerDemo
@@ -853,8 +857,8 @@ dist: distdir FORCE
 distdir: FORCE
 	@test -d $(DISTDIR) || mkdir -p $(DISTDIR)
 	$(COPY_FILE) --parents $(DIST) $(DISTDIR)/
-	$(COPY_FILE) --parents ../../mainwindow.h ../../widgets.h $(DISTDIR)/
-	$(COPY_FILE) --parents ../../main.cpp ../../mainwindow.cpp $(DISTDIR)/
+	$(COPY_FILE) --parents ../../mainwindow.h ../../taskdelegate.h ../../widgets.h $(DISTDIR)/
+	$(COPY_FILE) --parents ../../main.cpp ../../mainwindow.cpp ../../taskdelegate.cpp $(DISTDIR)/
 
 
 clean: compiler_clean 
@@ -892,6 +896,8 @@ moc_mainwindow.cpp: ../../mainwindow.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QVBoxLayout \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QTimer \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QFormLayout \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QListView \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QStringListModel \
 		../../widgets.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDebug \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QLabel \
@@ -925,6 +931,8 @@ main.o: ../../main.cpp ../../mainwindow.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QVBoxLayout \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QTimer \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QFormLayout \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QListView \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QStringListModel \
 		../../widgets.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDebug \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QLabel \
@@ -940,18 +948,34 @@ mainwindow.o: ../../mainwindow.cpp ../../mainwindow.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QVBoxLayout \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QTimer \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QFormLayout \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QListView \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QStringListModel \
 		../../widgets.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDebug \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QLabel \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QLineEdit \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QPushButton \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QFrame \
+		../../taskdelegate.h \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QStyledItemDelegate \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDateTime \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QResizeEvent \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QSizePolicy \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QHBoxLayout \
-		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QIntValidator
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QIntValidator \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QMessageBox
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o mainwindow.o ../../mainwindow.cpp
+
+taskdelegate.o: ../../taskdelegate.cpp ../../taskdelegate.h \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QStyledItemDelegate \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDebug \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QLineEdit \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QPainter \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QPen \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QColor \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QPalette \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QStyle
+	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o taskdelegate.o ../../taskdelegate.cpp
 
 moc_mainwindow.o: moc_mainwindow.cpp 
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o moc_mainwindow.o moc_mainwindow.cpp
