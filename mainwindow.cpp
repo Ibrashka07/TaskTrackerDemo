@@ -1,28 +1,36 @@
 #include "mainwindow.h"
 #include "taskdelegate.h" // НОВОЕ (ЛР5)
 #include "progresswidget.h" // НОВОЕ (ЛР6)
+#include "numericfilter.h" // НОВОЕ (ЛР7)
 
-#include <QDateTime>
+#include <QDateTime>   // НОВОЕ (ЛР3): метка времени для логов
 #include <QDebug>
-#include <QResizeEvent>
-#include <QSizePolicy>
+#include <QResizeEvent> // НОВОЕ (ЛР4)
+#include <QSizePolicy>  // НОВОЕ (ЛР4)
 #include <QHBoxLayout>
 #include <QIntValidator>
 #include <QMessageBox> // НОВОЕ (ЛР5): для подтверждения удаления
+#include <QShortcut>   // НОВОЕ (ЛР7): для горячих клавиш
+#include <QApplication>// НОВОЕ (ЛР7): для qApp (в будущем)
 
 MainWindow::MainWindow(QWidget *parent)
-    : QWidget(parent), m_model(nullptr), m_view(nullptr), m_progressWidget(nullptr)
+    : QWidget(parent), m_model(nullptr), m_view(nullptr), m_progressWidget(nullptr), m_numericFilter(nullptr)
 {
     setupUi();
+    // НОВОЕ (ЛР3): после построения интерфейса запускаем автосохранение.
     setupAutoSave();
 }
 
 MainWindow::~MainWindow()
 {
+    // НОВОЕ (ЛР3): явно останавливаем таймер перед уничтожением окна.
     m_autoSaveTimer.stop();
     qDebug() << "[DESTROY] MainWindow";
 }
 
+// ============================================================
+//  НОВОЕ (ЛР4): ЛОГИРОВАНИЕ РАЗМЕРА ОКНА
+// ============================================================
 void MainWindow::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
@@ -31,10 +39,11 @@ void MainWindow::resizeEvent(QResizeEvent *event)
 
 void MainWindow::setupUi()
 {
-    setWindowTitle("Трекер задач: ЛР6 (QPainter)");
+    setWindowTitle("Трекер задач: ЛР7 (События)");
     resize(700, 600);
     setObjectName("MainWindow");
 
+    // НОВОЕ (ЛР4): Корневой Layout с отступами
     m_rootLayout = new QVBoxLayout(this);
     m_rootLayout->setContentsMargins(16, 16, 16, 16);
     m_rootLayout->setSpacing(10);
@@ -56,9 +65,21 @@ void MainWindow::setupUi()
 
     m_taskPriorityInput = new LogLineEdit(this);
     m_taskPriorityInput->setPlaceholderText("1-5");
-    m_taskPriorityInput->setValidator(new QIntValidator(1, 5, m_taskPriorityInput.data()));
     m_taskPriorityInput->setMinimumWidth(50);
     m_taskPriorityInput->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+
+    // ============================================================
+    // НОВОЕ (ЛР7): ВАЛИДАЦИЯ ЧЕРЕЗ eventFilter
+    // ============================================================
+    // ЗАЩИТА: Создаем фильтр и устанавливаем его на поле "Приоритет".
+    // Теперь все события клавиатуры для этого поля сначала идут в фильтр.
+    m_numericFilter = new NumericFilter(this);
+    m_taskPriorityInput->installEventFilter(m_numericFilter);
+
+    connect(m_numericFilter, &NumericFilter::inputBlocked, this, [this](const QString &reason) {
+        setStatus("Заблокировано: " + reason);
+        logUserAction("Попытка ввода: " + reason);
+    });
 
     auto *priorityRow = new QHBoxLayout();
     priorityRow->setContentsMargins(0, 0, 0, 0);
@@ -77,31 +98,24 @@ void MainWindow::setupUi()
     progressRow->addStretch(); // Прижимаем виджет влево
     m_rootLayout->addLayout(progressRow);
 
+    // ============================================================
+    // НОВОЕ (ЛР5): MODEL-VIEW ВМЕСТО ПАНЕЛИ ЗАДАЧ
+    // ============================================================
+    m_model = new QStringListModel(this);
+    m_model->setStringList({"Купить молоко", "Сделать ЛР5", "Позвонить маме"});
+
     // Привязываем обновление прогресса к изменениям в модели
     connect(m_model, &QStringListModel::rowsInserted, this, &MainWindow::updateProgress);
     connect(m_model, &QStringListModel::rowsRemoved, this, &MainWindow::updateProgress);
     connect(m_model, &QStringListModel::modelReset, this, &MainWindow::updateProgress);
 
-    // ============================================================
-    // НОВОЕ (ЛР5): MODEL-VIEW ВМЕСТО ПАНЕЛИ ЗАДАЧ
-    // ============================================================
-    // ЗАЩИТА: Создаем МОДЕЛЬ (источник данных) и наполняем её.
-    m_model = new QStringListModel(this);
-    m_model->setStringList({"Купить молоко", "Сделать ЛР5", "Позвонить маме"});
-
-    // ЗАЩИТА: Создаем VIEW и привязываем к модели.
     m_view = new QListView(this);
     m_view->setModel(m_model);
     m_view->setSelectionMode(QAbstractItemView::SingleSelection);
-    // Разрешаем редактирование ТОЛЬКО по двойному клику.
     m_view->setEditTriggers(QAbstractItemView::DoubleClicked);
-    // Подключаем наш кастомный делегат (ЛР5).
     m_view->setItemDelegate(new TaskDelegate(m_view));
-
-    // View забирает всё свободное место (адаптивность ЛР4).
     m_view->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     m_rootLayout->addWidget(m_view, 1);
-
 
     // ============================================================
     // НИЖНЯЯ ПАНЕЛЬ КНОПОК (ЛР4 + ЛР5)
@@ -112,7 +126,7 @@ void MainWindow::setupUi()
     m_addBtn      = new LogButton("Добавить", this);
     m_deleteBtn   = new LogButton("Удалить", this);
     m_saveBtn     = new LogButton("Сохранить", this);
-    m_settingsBtn = new LogButton("Очистить", this); // Переименовали в Очистить для ЛР5
+    m_settingsBtn = new LogButton("Очистить", this);
 
     m_addBtn->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     m_deleteBtn->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
@@ -131,28 +145,44 @@ void MainWindow::setupUi()
     m_rootLayout->addWidget(m_status.data());
 
     // ============================================================
-    // ПОДКЛЮЧЕНИЕ СИГНАЛОВ (ЛР4 + ЛР5)
+    // ПОДКЛЮЧЕНИЕ СИГНАЛОВ
     // ============================================================
-    // Кнопка "Добавить" вызывает наш новый слот addItem() из ЛР5.
     connect(m_addBtn.data(), &QPushButton::clicked, this, &MainWindow::addItem);
-    connect(m_taskNameInput.data(), &QLineEdit::returnPressed, this, &MainWindow::addItem); // Enter
+    connect(m_taskNameInput.data(), &QLineEdit::returnPressed, this, &MainWindow::addItem);
     connect(m_deleteBtn.data(), &QPushButton::clicked, this, &MainWindow::removeSelected);
     connect(m_settingsBtn.data(), &QPushButton::clicked, this, &MainWindow::clearAll);
 
-    // Обновляем статус при выделении задачи
     connect(m_view->selectionModel(), &QItemSelectionModel::selectionChanged,
             this, [this](const QItemSelection &, const QItemSelection &) {
                 setStatus("Выбрана задача: " + m_view->currentIndex().data().toString());
             });
 
-    // Логирование (ЛР3)
     connect(m_addBtn.data(), &QPushButton::clicked, this, [this]() {
         logUserAction("Добавление через кнопку");
     });
 
-    m_trackedFields = { m_taskNameInput.data(), m_view, m_addBtn.data(), m_deleteBtn.data() };
+    // ============================================================
+    // НОВОЕ (ЛР7): ГЛОБАЛЬНЫЕ ГОРЯЧИЕ КЛАВИШИ
+    // ============================================================
+    // ЗАЩИТА: QShortcut с контекстом ApplicationShortcut работает в любом месте приложения,
+    // независимо от того, где находится фокус.
 
-    // Первичное обновление прогресса
+    // 1. Ctrl+S (Сохранить)
+    auto *scSave = new QShortcut(QKeySequence::Save, this);
+    scSave->setContext(Qt::ApplicationShortcut);
+    connect(scSave, &QShortcut::activated, this, &MainWindow::onSave);
+
+    // 2. Ctrl+N (Новый)
+    auto *scNew = new QShortcut(QKeySequence::New, this);
+    scNew->setContext(Qt::ApplicationShortcut);
+    connect(scNew, &QShortcut::activated, this, &MainWindow::onClearAllShortcut);
+
+    // 3. Ctrl+F (Поиск)
+    auto *scFind = new QShortcut(QKeySequence::Find, this);
+    scFind->setContext(Qt::ApplicationShortcut);
+    connect(scFind, &QShortcut::activated, this, &MainWindow::onFind);
+
+    m_trackedFields = { m_taskNameInput.data(), m_view, m_addBtn.data(), m_deleteBtn.data() };
     updateProgress();
 }
 
@@ -162,12 +192,8 @@ void MainWindow::setupUi()
 void MainWindow::updateProgress()
 {
     if (!m_progressWidget) return;
-
     int total = m_model->rowCount();
-    // Для демонстрации: считаем, что все задачи выполнены, кроме последней.
-    // В реальном проекте здесь была бы логика проверки выполненных задач.
     int completed = (total > 0) ? total - 1 : 0;
-
     m_progressWidget->setProgress(completed, total);
 }
 
@@ -181,17 +207,14 @@ void MainWindow::addItem()
         setStatus("Ошибка: введите название задачи!");
         return;
     }
-
-    // ЗАЩИТА: Изменяем МОДЕЛЬ, а не view. View обновится сам.
+    // ЗАЩИТА: Изменяем МОДЕЛЬ, а не view.
     const int row = m_model->rowCount();
     m_model->insertRow(row);
     m_model->setData(m_model->index(row, 0), text, Qt::EditRole);
-
     m_taskNameInput->clear();
     m_taskNameInput->setFocus();
     setStatus(QString("Добавлено. Всего задач: %1").arg(m_model->rowCount()));
-
-    updateProgress(); // ЛР6
+    updateProgress();
 }
 
 void MainWindow::removeSelected()
@@ -201,36 +224,49 @@ void MainWindow::removeSelected()
         setStatus("Ничего не выбрано для удаления!");
         return;
     }
-
-    // НОВОЕ (ЛР5): Подтверждение удаления через QMessageBox
     auto reply = QMessageBox::question(this, "Удаление",
                                        "Удалить задачу: " + current.data().toString() + "?",
                                        QMessageBox::Yes | QMessageBox::No);
-
     if (reply == QMessageBox::Yes) {
-        // ЗАЩИТА: Удаляем строку ИЗ МОДЕЛИ. View перерисуется сам.
         m_model->removeRow(current.row());
         setStatus("Задача удалена.");
-
-        updateProgress(); // ЛР6
+        updateProgress();
     }
 }
 
 void MainWindow::clearAll()
 {
     if (m_model->rowCount() == 0) return;
-
-    // НОВОЕ (ЛР5): Подтверждение очистки
     auto reply = QMessageBox::question(this, "Очистка",
                                        "Удалить ВСЕ задачи?",
                                        QMessageBox::Yes | QMessageBox::No);
-
     if (reply == QMessageBox::Yes) {
-        m_model->setStringList({}); // Очистка модели
+        m_model->setStringList({});
         setStatus("Список очищен.");
-
-        updateProgress(); // ЛР6
+        updateProgress();
     }
+}
+
+// ============================================================
+// НОВОЕ (ЛР7): СЛОТЫ ДЛЯ ГОРЯЧИХ КЛАВИШ
+// ============================================================
+void MainWindow::onSave() {
+    setStatus("Данные сохранены (Ctrl+S)");
+    logUserAction("Глобальная клавиша Ctrl+S");
+}
+
+void MainWindow::onNew() {
+    setStatus("Новая сессия (Ctrl+N)");
+    logUserAction("Глобальная клавиша Ctrl+N");
+}
+
+void MainWindow::onFind() {
+    setStatus("Поиск задач (Ctrl+F)");
+    logUserAction("Глобальная клавиша Ctrl+F");
+}
+
+void MainWindow::onClearAllShortcut() {
+    clearAll();
 }
 
 // ============================================================
@@ -256,9 +292,8 @@ void MainWindow::dumpSizePolicies() {
     }
 }
 
-void MainWindow::onAddTask() {} // (Устарело, заменено на addItem)
+void MainWindow::onAddTask() {}
 void MainWindow::onDeleteTask() {}
-void MainWindow::onSave() {}
 void MainWindow::onSettings() {}
 
 void MainWindow::setupAutoSave() {
@@ -280,8 +315,6 @@ void MainWindow::setStatus(const QString &text) {
     if (!m_status.isNull()) m_status->setText(text);
 }
 
-// Заглушки для старых слотов ЛР2 (чтобы не удалять их из header,
-// хотя мы убрали их из интерфейса)
 void MainWindow::moveMovableWidget() {}
 void MainWindow::deletePanel() {}
 void MainWindow::demoDetaching() {}

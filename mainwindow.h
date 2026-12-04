@@ -9,25 +9,27 @@
 #include <QListView>       // НОВОЕ (ЛР5): View для списка
 #include <QStringListModel>// НОВОЕ (ЛР5): Модель данных
 #include "widgets.h"
-#include "progresswidget.h" // НОВОЕ (ЛР6)
+#include "numericfilter.h" // НОВОЕ (ЛР7): фильтр для цифр
 
 class MainWindow : public QWidget
 {
     Q_OBJECT
+    // Q_OBJECT обязателен: есть слоты кнопок и вызовы connect()
 
 public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow() override;
 
 protected:
+    // НОВОЕ (ЛР4): логирование изменения размера окна
     void resizeEvent(QResizeEvent *event) override;
 
 private slots:
-    void moveMovableWidget();
-    void deletePanel();
-    void demoDetaching();
+    void moveMovableWidget(); // (ЛР2)
+    void deletePanel();       // (ЛР2)
+    void demoDetaching();     // (ЛР2)
 
-    void onAddTask();
+    void onAddTask();         // (ЛР4)
     void onDeleteTask();
     void onSave();
     void onSettings();
@@ -36,15 +38,21 @@ private slots:
     void dumpSizePolicies();
 
     // НОВОЕ (ЛР5): CRUD через модель
-    void addItem();           // Добавить из поля
-    void removeSelected();    // Удалить выбранное (с QMessageBox)
-    void clearAll();          // Очистить всё (с QMessageBox)
+    void addItem();
+    void removeSelected();
+    void clearAll();
+
+    // НОВОЕ (ЛР7): слоты для горячих клавиш
+    void onNew();
+    void onFind();
+    void onClearAllShortcut();
 
 private:
     void setupUi();
     void setStatus(const QString &text);
-    void setupAutoSave();
-    void logUserAction(const QString &action);
+    void setupAutoSave();      // (ЛР3)
+    void logUserAction(const QString &action); // (ЛР3)
+    void updateProgress();     // (ЛР6)
 
     QPointer<QVBoxLayout> m_rootLayout;
     QPointer<QFormLayout> m_addTaskForm;
@@ -58,23 +66,23 @@ private:
     QStringListModel *m_model;
     QListView        *m_view;
 
-    QPointer<LogButton>  m_movableBtn; // Оставляем для ЛР2
-    QPointer<LogButton>  m_moveButton;
-    QPointer<LogButton>  m_deleteButton;
+    // НОВОЕ (ЛР6): Кастомный виджет для визуализации прогресса
+    class ProgressWidget *m_progressWidget;
 
-    QPointer<LogButton>  m_addBtn;
-    QPointer<LogButton>  m_deleteBtn;
-    QPointer<LogButton>  m_saveBtn;
-    QPointer<LogButton>  m_settingsBtn;
+    QPointer<LogButton> m_addBtn;
+    QPointer<LogButton> m_deleteBtn;
+    QPointer<LogButton> m_saveBtn;
+    QPointer<LogButton> m_settingsBtn;
 
-    QPointer<LogButton>  m_compactBtn;
-    QPointer<LogButton>  m_comfortBtn;
-    QPointer<LogButton>  m_dumpBtn;
+    QPointer<LogButton> m_compactBtn;
+    QPointer<LogButton> m_comfortBtn;
+    QPointer<LogButton> m_dumpBtn;
 
-    QTimer m_autoSaveTimer;
-    QList<QWidget*> m_trackedFields;
-    ProgressWidget *m_progressWidget; // НОВОЕ (ЛР6)
-    void updateProgress(); // НОВОЕ (ЛР6)
+    // НОВОЕ (ЛР7): Фильтр для поля "Приоритет"
+    NumericFilter *m_numericFilter;
+
+    QTimer m_autoSaveTimer; // (ЛР3)
+    QList<QWidget*> m_trackedFields; // (ЛР4)
 };
 
 #endif // MAINWINDOW_H

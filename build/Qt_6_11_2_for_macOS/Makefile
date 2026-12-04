@@ -54,14 +54,18 @@ OBJECTS_DIR   = ./
 
 SOURCES       = ../../main.cpp \
 		../../mainwindow.cpp \
+		../../numericfilter.cpp \
 		../../progresswidget.cpp \
 		../../taskdelegate.cpp moc_mainwindow.cpp \
+		moc_numericfilter.cpp \
 		moc_progresswidget.cpp
 OBJECTS       = main.o \
 		mainwindow.o \
+		numericfilter.o \
 		progresswidget.o \
 		taskdelegate.o \
 		moc_mainwindow.o \
+		moc_numericfilter.o \
 		moc_progresswidget.o
 DIST          = /Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/features/spec_pre.prf \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/features/device_config.prf \
@@ -313,10 +317,12 @@ DIST          = /Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/features/spec_pr
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/features/yacc.prf \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/features/lex.prf \
 		../../../../TaskTrackerDemo.pro ../../mainwindow.h \
+		../../numericfilter.h \
 		../../progresswidget.h \
 		../../taskdelegate.h \
 		../../widgets.h ../../main.cpp \
 		../../mainwindow.cpp \
+		../../numericfilter.cpp \
 		../../progresswidget.cpp \
 		../../taskdelegate.cpp
 QMAKE_TARGET  = TaskTrackerDemo
@@ -863,8 +869,8 @@ dist: distdir FORCE
 distdir: FORCE
 	@test -d $(DISTDIR) || mkdir -p $(DISTDIR)
 	$(COPY_FILE) --parents $(DIST) $(DISTDIR)/
-	$(COPY_FILE) --parents ../../mainwindow.h ../../progresswidget.h ../../taskdelegate.h ../../widgets.h $(DISTDIR)/
-	$(COPY_FILE) --parents ../../main.cpp ../../mainwindow.cpp ../../progresswidget.cpp ../../taskdelegate.cpp $(DISTDIR)/
+	$(COPY_FILE) --parents ../../mainwindow.h ../../numericfilter.h ../../progresswidget.h ../../taskdelegate.h ../../widgets.h $(DISTDIR)/
+	$(COPY_FILE) --parents ../../main.cpp ../../mainwindow.cpp ../../numericfilter.cpp ../../progresswidget.cpp ../../taskdelegate.cpp $(DISTDIR)/
 
 
 clean: compiler_clean 
@@ -893,9 +899,9 @@ benchmark: first
 
 compiler_rcc_make_all:
 compiler_rcc_clean:
-compiler_moc_header_make_all: moc_mainwindow.cpp moc_progresswidget.cpp
+compiler_moc_header_make_all: moc_mainwindow.cpp moc_numericfilter.cpp moc_progresswidget.cpp
 compiler_moc_header_clean:
-	-$(DEL_FILE) moc_mainwindow.cpp moc_progresswidget.cpp
+	-$(DEL_FILE) moc_mainwindow.cpp moc_numericfilter.cpp moc_progresswidget.cpp
 moc_mainwindow.cpp: ../../mainwindow.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QWidget \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QPointer \
@@ -911,8 +917,15 @@ moc_mainwindow.cpp: ../../mainwindow.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QPushButton \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QFrame \
 		../../progresswidget.h \
+		../../numericfilter.h \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QObject \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc
 	/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc $(DEFINES) -D__APPLE__ -D__GNUC__=4 -D__APPLE_CC__ -D__cplusplus=201402L -D__APPLE_CC__=6000 -D__clang__ -D__clang_major__=17 -D__clang_minor__=0 -D__clang_patchlevel__=0 -D__GNUC__=4 -D__GNUC_MINOR__=2 -D__GNUC_PATCHLEVEL__=1 -I/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/macx-clang -I'/Users/ibragim.kardanov/Desktop/3 курс/Основы кросплатформенного программирования /TaskTrackerDemo' -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers -I. -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include/c++/v1 -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include -F/Users/ibragim.kardanov/Qt/6.11.2/macos/lib ../../mainwindow.h -o moc_mainwindow.cpp
+
+moc_numericfilter.cpp: ../../numericfilter.h \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QObject \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc
+	/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc $(DEFINES) -D__APPLE__ -D__GNUC__=4 -D__APPLE_CC__ -D__cplusplus=201402L -D__APPLE_CC__=6000 -D__clang__ -D__clang_major__=17 -D__clang_minor__=0 -D__clang_patchlevel__=0 -D__GNUC__=4 -D__GNUC_MINOR__=2 -D__GNUC_PATCHLEVEL__=1 -I/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/macx-clang -I'/Users/ibragim.kardanov/Desktop/3 курс/Основы кросплатформенного программирования /TaskTrackerDemo' -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers -I. -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include/c++/v1 -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include -F/Users/ibragim.kardanov/Qt/6.11.2/macos/lib ../../numericfilter.h -o moc_numericfilter.cpp
 
 moc_progresswidget.cpp: ../../progresswidget.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QWidget \
@@ -952,6 +965,8 @@ main.o: ../../main.cpp ../../mainwindow.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QPushButton \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QFrame \
 		../../progresswidget.h \
+		../../numericfilter.h \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QObject \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QApplication
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o main.o ../../main.cpp
 
@@ -970,6 +985,8 @@ mainwindow.o: ../../mainwindow.cpp ../../mainwindow.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QPushButton \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QFrame \
 		../../progresswidget.h \
+		../../numericfilter.h \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QObject \
 		../../taskdelegate.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QStyledItemDelegate \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDateTime \
@@ -977,8 +994,17 @@ mainwindow.o: ../../mainwindow.cpp ../../mainwindow.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QSizePolicy \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QHBoxLayout \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QIntValidator \
-		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QMessageBox
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QMessageBox \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QShortcut \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QApplication
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o mainwindow.o ../../mainwindow.cpp
+
+numericfilter.o: ../../numericfilter.cpp ../../numericfilter.h \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QObject \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QEvent \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QKeyEvent \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDebug
+	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o numericfilter.o ../../numericfilter.cpp
 
 progresswidget.o: ../../progresswidget.cpp ../../progresswidget.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QWidget \
@@ -1000,6 +1026,9 @@ taskdelegate.o: ../../taskdelegate.cpp ../../taskdelegate.h \
 
 moc_mainwindow.o: moc_mainwindow.cpp 
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o moc_mainwindow.o moc_mainwindow.cpp
+
+moc_numericfilter.o: moc_numericfilter.cpp 
+	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o moc_numericfilter.o moc_numericfilter.cpp
 
 moc_progresswidget.o: moc_progresswidget.cpp 
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o moc_progresswidget.o moc_progresswidget.cpp
