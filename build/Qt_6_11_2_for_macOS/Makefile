@@ -14,10 +14,10 @@ EQ            = =
 
 CC            = /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang
 CXX           = /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++
-DEFINES       = -DQT_QML_DEBUG -DQT_WIDGETS_LIB -DQT_GUI_LIB -DQT_CORE_LIB
+DEFINES       = -DQT_QML_DEBUG -DQT_WIDGETS_LIB -DQT_GUI_LIB -DQT_CONCURRENT_LIB -DQT_CORE_LIB
 CFLAGS        = -pipe -g $(EXPORT_ARCH_ARGS) -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk -mmacosx-version-min=13 -Wall -Wextra $(DEFINES)
 CXXFLAGS      = -pipe -stdlib=libc++ -g -std=gnu++1z $(EXPORT_ARCH_ARGS) -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk -mmacosx-version-min=13 -Wall -Wextra $(DEFINES)
-INCPATH       = -I../../../TaskTrackerDemo -I. -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers -I. -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/System/Library/Frameworks/OpenGL.framework/Headers -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/System/Library/Frameworks/OpenGL.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/macx-clang -F/Users/ibragim.kardanov/Qt/6.11.2/macos/lib
+INCPATH       = -I../../../TaskTrackerDemo -I. -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtConcurrent.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers -I. -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/System/Library/Frameworks/OpenGL.framework/Headers -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/System/Library/Frameworks/OpenGL.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/macx-clang -F/Users/ibragim.kardanov/Qt/6.11.2/macos/lib
 QMAKE         = /Users/ibragim.kardanov/Qt/6.11.2/macos/bin/qmake
 DEL_FILE      = rm -f
 CHK_DIR_EXISTS= test -d
@@ -40,7 +40,7 @@ DISTNAME      = TaskTrackerDemo1.0.0
 DISTDIR = /Users/ibragim.kardanov/Desktop/3\ курс/Основы\ кросплатформенного\ программирования\ /TaskTrackerDemo/build/Qt_6_11_2_for_macOS/.tmp/TaskTrackerDemo1.0.0
 LINK          = /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang++
 LFLAGS        = -stdlib=libc++ -headerpad_max_install_names $(EXPORT_ARCH_ARGS) -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk -mmacosx-version-min=13 -Wl,-rpath,@executable_path/../Frameworks -Wl,-rpath,/Users/ibragim.kardanov/Qt/6.11.2/macos/lib
-LIBS          = $(SUBLIBS) -F/Users/ibragim.kardanov/Qt/6.11.2/macos/lib -framework QtWidgets -framework QtGui -framework AppKit -framework ImageIO -framework Metal -framework QtCore -framework IOKit -framework DiskArbitration -framework UniformTypeIdentifiers -framework OpenGL   
+LIBS          = $(SUBLIBS) -F/Users/ibragim.kardanov/Qt/6.11.2/macos/lib -framework QtWidgets -framework QtGui -framework AppKit -framework ImageIO -framework Metal -framework QtConcurrent -framework QtCore -framework IOKit -framework DiskArbitration -framework UniformTypeIdentifiers -framework OpenGL   
 AR            = /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ar cq
 RANLIB        = /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ranlib -s
 SED           = sed
@@ -59,10 +59,12 @@ SOURCES       = ../../main.cpp \
 		../../taskdelegate.cpp \
 		../../loadingspinner.cpp \
 		../../notificationwidget.cpp \
-		../../edittaskdialog.cpp moc_mainwindow.cpp \
+		../../edittaskdialog.cpp \
+		../../taskimporter.cpp moc_mainwindow.cpp \
 		moc_numericfilter.cpp \
 		moc_progresswidget.cpp \
-		moc_loadingspinner.cpp
+		moc_loadingspinner.cpp \
+		moc_taskimporter.cpp
 OBJECTS       = main.o \
 		mainwindow.o \
 		numericfilter.o \
@@ -71,10 +73,12 @@ OBJECTS       = main.o \
 		loadingspinner.o \
 		notificationwidget.o \
 		edittaskdialog.o \
+		taskimporter.o \
 		moc_mainwindow.o \
 		moc_numericfilter.o \
 		moc_progresswidget.o \
-		moc_loadingspinner.o
+		moc_loadingspinner.o \
+		moc_taskimporter.o
 DIST          = /Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/features/spec_pre.prf \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/features/device_config.prf \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/common/unix.conf \
@@ -331,14 +335,16 @@ DIST          = /Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/features/spec_pr
 		../../widgets.h \
 		../../loadingspinner.h \
 		../../notificationwidget.h \
-		../../edittaskdialog.h ../../main.cpp \
+		../../edittaskdialog.h \
+		../../taskimporter.h ../../main.cpp \
 		../../mainwindow.cpp \
 		../../numericfilter.cpp \
 		../../progresswidget.cpp \
 		../../taskdelegate.cpp \
 		../../loadingspinner.cpp \
 		../../notificationwidget.cpp \
-		../../edittaskdialog.cpp
+		../../edittaskdialog.cpp \
+		../../taskimporter.cpp
 QMAKE_TARGET  = TaskTrackerDemo
 DESTDIR       = 
 TARGET        = TaskTrackerDemo
@@ -614,6 +620,7 @@ Makefile: ../../TaskTrackerDemo.pro /Users/ibragim.kardanov/Qt/6.11.2/macos/mksp
 		../../TaskTrackerDemo.pro \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Resources/QtWidgets.prl \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Resources/QtGui.prl \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtConcurrent.framework/Resources/QtConcurrent.prl \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Resources/QtCore.prl
 	$(QMAKE) -o Makefile ../../TaskTrackerDemo.pro -spec macx-clang CONFIG+=debug CONFIG+=qml_debug
 /Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/features/spec_pre.prf:
@@ -868,6 +875,7 @@ Makefile: ../../TaskTrackerDemo.pro /Users/ibragim.kardanov/Qt/6.11.2/macos/mksp
 ../../TaskTrackerDemo.pro:
 /Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Resources/QtWidgets.prl:
 /Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Resources/QtGui.prl:
+/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtConcurrent.framework/Resources/QtConcurrent.prl:
 /Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Resources/QtCore.prl:
 qmake: FORCE
 	@$(QMAKE) -o Makefile ../../TaskTrackerDemo.pro -spec macx-clang CONFIG+=debug CONFIG+=qml_debug
@@ -883,8 +891,8 @@ dist: distdir FORCE
 distdir: FORCE
 	@test -d $(DISTDIR) || mkdir -p $(DISTDIR)
 	$(COPY_FILE) --parents $(DIST) $(DISTDIR)/
-	$(COPY_FILE) --parents ../../mainwindow.h ../../numericfilter.h ../../progresswidget.h ../../taskdelegate.h ../../widgets.h ../../loadingspinner.h ../../notificationwidget.h ../../edittaskdialog.h $(DISTDIR)/
-	$(COPY_FILE) --parents ../../main.cpp ../../mainwindow.cpp ../../numericfilter.cpp ../../progresswidget.cpp ../../taskdelegate.cpp ../../loadingspinner.cpp ../../notificationwidget.cpp ../../edittaskdialog.cpp $(DISTDIR)/
+	$(COPY_FILE) --parents ../../mainwindow.h ../../numericfilter.h ../../progresswidget.h ../../taskdelegate.h ../../widgets.h ../../loadingspinner.h ../../notificationwidget.h ../../edittaskdialog.h ../../taskimporter.h $(DISTDIR)/
+	$(COPY_FILE) --parents ../../main.cpp ../../mainwindow.cpp ../../numericfilter.cpp ../../progresswidget.cpp ../../taskdelegate.cpp ../../loadingspinner.cpp ../../notificationwidget.cpp ../../edittaskdialog.cpp ../../taskimporter.cpp $(DISTDIR)/
 
 
 clean: compiler_clean 
@@ -913,9 +921,9 @@ benchmark: first
 
 compiler_rcc_make_all:
 compiler_rcc_clean:
-compiler_moc_header_make_all: moc_mainwindow.cpp moc_numericfilter.cpp moc_progresswidget.cpp moc_loadingspinner.cpp
+compiler_moc_header_make_all: moc_mainwindow.cpp moc_numericfilter.cpp moc_progresswidget.cpp moc_loadingspinner.cpp moc_taskimporter.cpp
 compiler_moc_header_clean:
-	-$(DEL_FILE) moc_mainwindow.cpp moc_numericfilter.cpp moc_progresswidget.cpp moc_loadingspinner.cpp
+	-$(DEL_FILE) moc_mainwindow.cpp moc_numericfilter.cpp moc_progresswidget.cpp moc_loadingspinner.cpp moc_taskimporter.cpp
 moc_mainwindow.cpp: ../../mainwindow.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QWidget \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QPointer \
@@ -934,23 +942,30 @@ moc_mainwindow.cpp: ../../mainwindow.h \
 		../../numericfilter.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QObject \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc
-	/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc $(DEFINES) -D__APPLE__ -D__GNUC__=4 -D__APPLE_CC__ -D__cplusplus=201402L -D__APPLE_CC__=6000 -D__clang__ -D__clang_major__=17 -D__clang_minor__=0 -D__clang_patchlevel__=0 -D__GNUC__=4 -D__GNUC_MINOR__=2 -D__GNUC_PATCHLEVEL__=1 -I/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/macx-clang -I'/Users/ibragim.kardanov/Desktop/3 курс/Основы кросплатформенного программирования /TaskTrackerDemo' -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers -I. -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include/c++/v1 -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include -F/Users/ibragim.kardanov/Qt/6.11.2/macos/lib ../../mainwindow.h -o moc_mainwindow.cpp
+	/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc $(DEFINES) -D__APPLE__ -D__GNUC__=4 -D__APPLE_CC__ -D__cplusplus=201402L -D__APPLE_CC__=6000 -D__clang__ -D__clang_major__=17 -D__clang_minor__=0 -D__clang_patchlevel__=0 -D__GNUC__=4 -D__GNUC_MINOR__=2 -D__GNUC_PATCHLEVEL__=1 -I/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/macx-clang -I'/Users/ibragim.kardanov/Desktop/3 курс/Основы кросплатформенного программирования /TaskTrackerDemo' -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtConcurrent.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers -I. -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include/c++/v1 -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include -F/Users/ibragim.kardanov/Qt/6.11.2/macos/lib ../../mainwindow.h -o moc_mainwindow.cpp
 
 moc_numericfilter.cpp: ../../numericfilter.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QObject \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc
-	/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc $(DEFINES) -D__APPLE__ -D__GNUC__=4 -D__APPLE_CC__ -D__cplusplus=201402L -D__APPLE_CC__=6000 -D__clang__ -D__clang_major__=17 -D__clang_minor__=0 -D__clang_patchlevel__=0 -D__GNUC__=4 -D__GNUC_MINOR__=2 -D__GNUC_PATCHLEVEL__=1 -I/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/macx-clang -I'/Users/ibragim.kardanov/Desktop/3 курс/Основы кросплатформенного программирования /TaskTrackerDemo' -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers -I. -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include/c++/v1 -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include -F/Users/ibragim.kardanov/Qt/6.11.2/macos/lib ../../numericfilter.h -o moc_numericfilter.cpp
+	/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc $(DEFINES) -D__APPLE__ -D__GNUC__=4 -D__APPLE_CC__ -D__cplusplus=201402L -D__APPLE_CC__=6000 -D__clang__ -D__clang_major__=17 -D__clang_minor__=0 -D__clang_patchlevel__=0 -D__GNUC__=4 -D__GNUC_MINOR__=2 -D__GNUC_PATCHLEVEL__=1 -I/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/macx-clang -I'/Users/ibragim.kardanov/Desktop/3 курс/Основы кросплатформенного программирования /TaskTrackerDemo' -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtConcurrent.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers -I. -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include/c++/v1 -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include -F/Users/ibragim.kardanov/Qt/6.11.2/macos/lib ../../numericfilter.h -o moc_numericfilter.cpp
 
 moc_progresswidget.cpp: ../../progresswidget.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QWidget \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc
-	/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc $(DEFINES) -D__APPLE__ -D__GNUC__=4 -D__APPLE_CC__ -D__cplusplus=201402L -D__APPLE_CC__=6000 -D__clang__ -D__clang_major__=17 -D__clang_minor__=0 -D__clang_patchlevel__=0 -D__GNUC__=4 -D__GNUC_MINOR__=2 -D__GNUC_PATCHLEVEL__=1 -I/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/macx-clang -I'/Users/ibragim.kardanov/Desktop/3 курс/Основы кросплатформенного программирования /TaskTrackerDemo' -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers -I. -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include/c++/v1 -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include -F/Users/ibragim.kardanov/Qt/6.11.2/macos/lib ../../progresswidget.h -o moc_progresswidget.cpp
+	/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc $(DEFINES) -D__APPLE__ -D__GNUC__=4 -D__APPLE_CC__ -D__cplusplus=201402L -D__APPLE_CC__=6000 -D__clang__ -D__clang_major__=17 -D__clang_minor__=0 -D__clang_patchlevel__=0 -D__GNUC__=4 -D__GNUC_MINOR__=2 -D__GNUC_PATCHLEVEL__=1 -I/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/macx-clang -I'/Users/ibragim.kardanov/Desktop/3 курс/Основы кросплатформенного программирования /TaskTrackerDemo' -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtConcurrent.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers -I. -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include/c++/v1 -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include -F/Users/ibragim.kardanov/Qt/6.11.2/macos/lib ../../progresswidget.h -o moc_progresswidget.cpp
 
 moc_loadingspinner.cpp: ../../loadingspinner.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QColor \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QWidget \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc
-	/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc $(DEFINES) -D__APPLE__ -D__GNUC__=4 -D__APPLE_CC__ -D__cplusplus=201402L -D__APPLE_CC__=6000 -D__clang__ -D__clang_major__=17 -D__clang_minor__=0 -D__clang_patchlevel__=0 -D__GNUC__=4 -D__GNUC_MINOR__=2 -D__GNUC_PATCHLEVEL__=1 -I/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/macx-clang -I'/Users/ibragim.kardanov/Desktop/3 курс/Основы кросплатформенного программирования /TaskTrackerDemo' -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers -I. -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include/c++/v1 -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include -F/Users/ibragim.kardanov/Qt/6.11.2/macos/lib ../../loadingspinner.h -o moc_loadingspinner.cpp
+	/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc $(DEFINES) -D__APPLE__ -D__GNUC__=4 -D__APPLE_CC__ -D__cplusplus=201402L -D__APPLE_CC__=6000 -D__clang__ -D__clang_major__=17 -D__clang_minor__=0 -D__clang_patchlevel__=0 -D__GNUC__=4 -D__GNUC_MINOR__=2 -D__GNUC_PATCHLEVEL__=1 -I/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/macx-clang -I'/Users/ibragim.kardanov/Desktop/3 курс/Основы кросплатформенного программирования /TaskTrackerDemo' -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtConcurrent.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers -I. -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include/c++/v1 -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include -F/Users/ibragim.kardanov/Qt/6.11.2/macos/lib ../../loadingspinner.h -o moc_loadingspinner.cpp
+
+moc_taskimporter.cpp: ../../taskimporter.h \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QObject \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QStringList \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QMutex \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc
+	/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc $(DEFINES) -D__APPLE__ -D__GNUC__=4 -D__APPLE_CC__ -D__cplusplus=201402L -D__APPLE_CC__=6000 -D__clang__ -D__clang_major__=17 -D__clang_minor__=0 -D__clang_patchlevel__=0 -D__GNUC__=4 -D__GNUC_MINOR__=2 -D__GNUC_PATCHLEVEL__=1 -I/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/macx-clang -I'/Users/ibragim.kardanov/Desktop/3 курс/Основы кросплатформенного программирования /TaskTrackerDemo' -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtConcurrent.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers -I. -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include/c++/v1 -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include -F/Users/ibragim.kardanov/Qt/6.11.2/macos/lib ../../taskimporter.h -o moc_taskimporter.cpp
 
 compiler_moc_objc_header_make_all:
 compiler_moc_objc_header_clean:
@@ -1016,6 +1031,9 @@ mainwindow.o: ../../mainwindow.cpp ../../mainwindow.h \
 		../../edittaskdialog.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QDialog \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QString \
+		../../taskimporter.h \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QStringList \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QMutex \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDateTime \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QResizeEvent \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QSizePolicy \
@@ -1027,7 +1045,12 @@ mainwindow.o: ../../mainwindow.cpp ../../mainwindow.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QParallelAnimationGroup \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QPauseAnimation \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QPropertyAnimation \
-		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QSequentialAnimationGroup
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QSequentialAnimationGroup \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QScrollBar \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QThread \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QProgressBar \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QFileDialog \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QCloseEvent
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o mainwindow.o ../../mainwindow.cpp
 
 numericfilter.o: ../../numericfilter.cpp ../../numericfilter.h \
@@ -1096,6 +1119,19 @@ edittaskdialog.o: ../../edittaskdialog.cpp ../../edittaskdialog.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QVBoxLayout
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o edittaskdialog.o ../../edittaskdialog.cpp
 
+taskimporter.o: ../../taskimporter.cpp ../../taskimporter.h \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QObject \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QStringList \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QMutex \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDebug \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QElapsedTimer \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QFile \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QFileInfo \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QMutexLocker \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QTextStream \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QThread
+	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o taskimporter.o ../../taskimporter.cpp
+
 moc_mainwindow.o: moc_mainwindow.cpp 
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o moc_mainwindow.o moc_mainwindow.cpp
 
@@ -1107,6 +1143,9 @@ moc_progresswidget.o: moc_progresswidget.cpp
 
 moc_loadingspinner.o: moc_loadingspinner.cpp 
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o moc_loadingspinner.o moc_loadingspinner.cpp
+
+moc_taskimporter.o: moc_taskimporter.cpp 
+	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o moc_taskimporter.o moc_taskimporter.cpp
 
 ####### Install
 

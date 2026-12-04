@@ -6,6 +6,7 @@
 #include "loadingspinner.h"
 #include "notificationwidget.h"
 #include "edittaskdialog.h"
+#include "taskimporter.h"   // НОВОЕ (ЛР9)
 
 #include <QDateTime>   // НОВОЕ (ЛР3)
 #include <QDebug>
@@ -23,32 +24,46 @@
 #include <QPropertyAnimation>
 #include <QSequentialAnimationGroup>
 #include <QScrollBar>   // НОВОЕ (ЛР8): полный тип QScrollBar для анимации прокрутки
+// НОВОЕ (ЛР9): Для потока и файлов
+#include <QThread>
+#include <QProgressBar>
+#include <QFileDialog>
+#include <QCloseEvent>
 
 MainWindow::MainWindow(QWidget *parent)
     : QWidget(parent), m_model(nullptr), m_view(nullptr),
     m_progressWidget(nullptr), m_numericFilter(nullptr),
-    m_spinner(nullptr), m_notification(nullptr), m_editDialog(nullptr)
+    m_spinner(nullptr), m_notification(nullptr), m_editDialog(nullptr),
+    m_importThread(nullptr), m_importProgress(nullptr)
 {
     setupUi();
     setupAutoSave();   // (ЛР3)
+    setupThread();     // НОВОЕ (ЛР9)
 }
 
 MainWindow::~MainWindow()
 {
     m_autoSaveTimer.stop();
+    shutdownThread(); // НОВОЕ (ЛР9): Корректно убиваем поток
     qDebug() << "[DESTROY] MainWindow";
 }
 
 // ============================================================
 //  НОВОЕ (ЛР4): ЛОГИРОВАНИЕ РАЗМЕРА ОКНА
+//  НОВОЕ (ЛР9): и корректное завершение потока при закрытии
 // ============================================================
+void MainWindow::closeEvent(QCloseEvent *event)
+{
+    shutdownThread();
+    QWidget::closeEvent(event);
+}
+
 void MainWindow::resizeEvent(QResizeEvent *event)
 {
     QWidget::resizeEvent(event);
     qDebug() << "[RESIZE] MainWindow ->" << event->size().width() << "x" << event->size().height();
 
-    // НОВОЕ (ЛР8): спиннер живёт в правом верхнем углу рядом со статусом,
-    // держим его на месте при изменении размера окна.
+    // НОВОЕ (ЛР8): спиннер живёт в правом верхнем углу рядом со статусом.
     if (m_spinner) {
         m_spinner->move(width() - m_spinner->width() - 20, 20);
     }
@@ -56,11 +71,9 @@ void MainWindow::resizeEvent(QResizeEvent *event)
 
 void MainWindow::setupUi()
 {
-    setWindowTitle("Трекер задач: ЛР8 (Анимации)");
-    resize(760, 700);
-    setObjectName("MainWindow");
+    setWindowTitle("Трекер задач: ЛР9 (Многопоточность)");
+    resize(760, 750);
 
-    // НОВОЕ (ЛР4): Корневой Layout с отступами
     m_rootLayout = new QVBoxLayout(this);
     m_rootLayout->setContentsMargins(16, 16, 16, 16);
     m_rootLayout->setSpacing(10);
@@ -108,7 +121,7 @@ void MainWindow::setupUi()
 
     // ============ ЛР5: MODEL-VIEW ============
     m_model = new QStringListModel(this);
-    m_model->setStringList({"Купить молоко", "Сделать ЛР5", "Позвонить маме"});
+    m_model->setStringList({"Купить молоко", "Сделать ЛР9", "Позвонить маме"});
 
     connect(m_model, &QStringListModel::rowsInserted, this, &MainWindow::updateProgress);
     connect(m_model, &QStringListModel::rowsRemoved, this, &MainWindow::updateProgress);
@@ -143,7 +156,7 @@ void MainWindow::setupUi()
     btnRow->addWidget(m_settingsBtn.data());
     m_rootLayout->addLayout(btnRow);
 
-    // ============ ЛР8: ИНДИКАТОР «СОХРАНЕНИЯ» + УВЕДОМЛЕНИЯ ============
+    // ============ ЛР8: АНИМАЦИИ ============
     m_spinner = new LoadingSpinner(this);
     m_spinner->move(width() - m_spinner->width() - 20, 20);
     m_spinner->hide();
@@ -153,7 +166,7 @@ void MainWindow::setupUi()
 
     m_editDialog = new EditTaskDialog(this);
 
-    // Комбобокс выбора кривой — реальная настройка «характера» анимаций списка.
+    // Комбобокс выбора кривой
     m_easingLabel = new LogLabel("Анимация списка:", this);
     m_easingCombo = new QComboBox(this);
     m_easingCombo->addItem("Linear",     int(QEasingCurve::Linear));
@@ -168,6 +181,24 @@ void MainWindow::setupUi()
     easingRow->addWidget(m_easingCombo);
     easingRow->addStretch();
     m_rootLayout->addLayout(easingRow);
+
+    // ============ ЛР9: ПАНЕЛЬ ИМПОРТА ============
+    auto *importRow = new QHBoxLayout();
+    m_importBtn       = new LogButton("Импорт из файла...", this);
+    m_cancelImportBtn = new LogButton("Отмена импорта", this);
+    m_snapshotBtn     = new LogButton("Снимок (QMutex)", this);
+    m_cancelImportBtn->setEnabled(false);
+    m_snapshotBtn->setEnabled(false);
+
+    m_importProgress = new QProgressBar(this);
+    m_importProgress->setRange(0, 100);
+    m_importProgress->setValue(0);
+
+    importRow->addWidget(m_importBtn.data());
+    importRow->addWidget(m_cancelImportBtn.data());
+    importRow->addWidget(m_snapshotBtn.data());
+    importRow->addWidget(m_importProgress, 1);
+    m_rootLayout->addLayout(importRow);
 
     m_status = new LogLabel("Статус: готово", this);
     m_status->setWordWrap(true);
@@ -194,6 +225,11 @@ void MainWindow::setupUi()
     // НОВОЕ (ЛР8): кнопка «Сохранить» запускает эмуляцию сохранения со спиннером.
     connect(m_saveBtn.data(), &QPushButton::clicked, this, &MainWindow::onSave);
 
+    // НОВОЕ (ЛР9): Кнопки импорта
+    connect(m_importBtn.data(), &QPushButton::clicked, this, &MainWindow::startImportFromFile);
+    connect(m_cancelImportBtn.data(), &QPushButton::clicked, this, &MainWindow::cancelImport);
+    connect(m_snapshotBtn.data(), &QPushButton::clicked, this, &MainWindow::showImportedSnapshot);
+
     // ============ ЛР7: ГОРЯЧИЕ КЛАВИШИ ============
     auto *scSave = new QShortcut(QKeySequence::Save, this);
     scSave->setContext(Qt::ApplicationShortcut);
@@ -212,6 +248,139 @@ void MainWindow::setupUi()
 }
 
 // ============================================================
+// НОВОЕ (ЛР9): НАСТРОЙКА ПОТОКА
+// ============================================================
+void MainWindow::setupThread()
+{
+    m_importThread = new QThread(this); // Управляющий объект в GUI
+    m_importer = new TaskImporter();    // Воркер БЕЗ родителя
+
+    m_importer->moveToThread(m_importThread); // Переносим в поток
+
+    // Запуск задачи: сигнал GUI -> слот воркера (Auto => Queued)
+    connect(this, &MainWindow::startImport, m_importer.data(), &TaskImporter::importFromFile);
+
+    // Обратные сигналы: ЯВНО QueuedConnection, чтобы GUI обновлялся в своем потоке
+    connect(m_importer.data(), &TaskImporter::progressChanged, this, &MainWindow::onImportProgress, Qt::QueuedConnection);
+    connect(m_importer.data(), &TaskImporter::taskImported, this, &MainWindow::onTaskImported, Qt::QueuedConnection);
+    connect(m_importer.data(), &TaskImporter::finished, this, &MainWindow::onImportFinished, Qt::QueuedConnection);
+    connect(m_importer.data(), &TaskImporter::errorOccurred, this, &MainWindow::onImportError, Qt::QueuedConnection);
+    connect(m_importer.data(), &TaskImporter::cancelled, this, &MainWindow::onImportCancelled, Qt::QueuedConnection);
+
+    // Удаление воркера при завершении потока
+    connect(m_importThread, &QThread::finished, m_importer.data(), &QObject::deleteLater);
+
+    m_importThread->start();
+    qDebug() << "[GUI] Рабочий поток запущен";
+}
+
+// ============================================================
+// НОВОЕ (ЛР9): КОРРЕКТНОЕ ЗАВЕРШЕНИЕ
+// ============================================================
+void MainWindow::shutdownThread()
+{
+    if (!m_importThread) return;
+
+    if (m_importThread->isRunning()) {
+        if (m_importer) {
+            m_importer->cancel(); // 1. Просим остановиться
+        }
+        m_importThread->quit();   // 2. Останавливаем цикл событий
+        m_importThread->wait(2000); // 3. Ждем до 2 секунд
+    }
+    delete m_importThread;
+    m_importThread = nullptr;
+}
+
+// ============================================================
+// НОВОЕ (ЛР9): СЛОТЫ ИМПОРТА
+// ============================================================
+void MainWindow::startImportFromFile()
+{
+    if (m_importRunning) return;
+
+    const QString path = QFileDialog::getOpenFileName(this, "Выберите файл с задачами", "", "Текстовые файлы (*.txt)");
+    if (path.isEmpty()) return;
+
+    m_model->setStringList({}); // Очищаем перед импортом
+    m_importProgress->setValue(0);
+    m_importRunning = true;
+    m_importBtn->setEnabled(false);
+    m_cancelImportBtn->setEnabled(true);
+    m_snapshotBtn->setEnabled(true);
+    setStatus("Импорт запущен...");
+
+    emit startImport(path); // Отправляем сигнал в поток
+}
+
+void MainWindow::cancelImport()
+{
+    if (m_importer) {
+        m_importer->cancel(); // Потокобезопасный вызов
+        setStatus("Запрошена отмена...");
+    }
+}
+
+void MainWindow::onImportProgress(int percent)
+{
+    m_importProgress->setValue(percent);
+}
+
+void MainWindow::onTaskImported(const QString &task)
+{
+    // Добавляем задачу в модель прямо в GUI-потоке
+    int row = m_model->rowCount();
+    m_model->insertRow(row);
+    m_model->setData(m_model->index(row, 0), task, Qt::EditRole);
+}
+
+void MainWindow::onImportFinished(int totalTasks, qint64 elapsedMs)
+{
+    m_importRunning = false;
+    m_importBtn->setEnabled(true);
+    m_cancelImportBtn->setEnabled(false);
+    m_snapshotBtn->setEnabled(false);
+
+    setStatus(QString("Импорт завершен: %1 задач за %2 мс").arg(totalTasks).arg(elapsedMs));
+    m_notification->showAnimated(QString("Импортировано: %1").arg(totalTasks));
+    updateProgress();
+}
+
+void MainWindow::onImportError(const QString &message)
+{
+    m_importRunning = false;
+    m_importBtn->setEnabled(true);
+    m_cancelImportBtn->setEnabled(false);
+    m_snapshotBtn->setEnabled(false);
+
+    setStatus("Ошибка: " + message);
+    QMessageBox::critical(this, "Ошибка импорта", message);
+}
+
+void MainWindow::onImportCancelled()
+{
+    m_importRunning = false;
+    m_importBtn->setEnabled(true);
+    m_cancelImportBtn->setEnabled(false);
+    m_snapshotBtn->setEnabled(false);
+
+    setStatus("Импорт отменен пользователем.");
+    m_notification->showAnimated("Импорт отменен");
+}
+
+void MainWindow::showImportedSnapshot()
+{
+    if (!m_importer) return;
+
+    // НОВОЕ (ЛР9): потокобезопасно забираем данные под QMutex
+    QStringList snapshot = m_importer->currentTasks();
+    QMessageBox::information(this, "Снимок из потока",
+                             QString("Прочитано на данный момент: %1 задач.\nПервая задача: %2")
+                                 .arg(snapshot.size())
+                                 .arg(snapshot.isEmpty() ? "нет" : snapshot.first()));
+}
+
+// ============================================================
 // ЛР6 + ЛР8: прогресс + пульсация кастомного свойства
 // ============================================================
 void MainWindow::updateProgress()
@@ -220,7 +389,6 @@ void MainWindow::updateProgress()
     int total = m_model->rowCount();
     int completed = (total > 0) ? total - 1 : 0;
     m_progressWidget->setProgress(completed, total);
-    // НОВОЕ (ЛР8): реальная обратная связь — кольцо пульсирует при изменениях.
     m_progressWidget->playPulse();
 }
 
@@ -243,16 +411,10 @@ void MainWindow::addItem()
     m_taskNameInput->setFocus();
     setStatus(QString("Добавлено. Всего задач: %1").arg(m_model->rowCount()));
 
-    // НОВОЕ (ЛР8): ГРУППА АНИМАЦИЙ на реальном сценарии «добавили задачу».
-    // sequential( parallel(scrollToNew + pulse), pause, scrollBack )
     auto *seq = new QSequentialAnimationGroup(this);
 
-    // НОВОЕ (ЛР8): берём указатель на скроллбар ОДИН раз.
-    // QScrollBar — QObject, но для вызова value()/maximum() нужен полный тип
-    // (см. #include <QScrollBar> в шапке файла).
     QScrollBar *vsb = m_view->verticalScrollBar();
 
-    // 1) Параллельно: прокрутка к новой строке + пульс прогресса.
     auto *par = new QParallelAnimationGroup;
 
     auto *scrollToNew = new QPropertyAnimation(vsb, "value", this);
@@ -270,10 +432,8 @@ void MainWindow::addItem()
     par->addAnimation(scrollToNew);
     par->addAnimation(pulse);
 
-    // 2) Пауза — пользователь видит новую задачу.
     auto *pause = new QPauseAnimation(400);
 
-    // 3) Прокрутка обратно к началу.
     auto *scrollBack = new QPropertyAnimation(vsb, "value", this);
     scrollBack->setDuration(350);
     scrollBack->setStartValue(vsb->maximum());
@@ -285,7 +445,6 @@ void MainWindow::addItem()
     seq->addAnimation(scrollBack);
     seq->start(QAbstractAnimation::DeleteWhenStopped);
 
-    // НОВОЕ (ЛР8): уведомление по реальному событию «задача добавлена».
     m_notification->showAnimated(QString("Задача добавлена: %1").arg(text));
 
     logUserAction("Задача добавлена: " + text);
@@ -306,7 +465,6 @@ void MainWindow::removeSelected()
     if (reply == QMessageBox::Yes) {
         m_model->removeRow(current.row());
         setStatus("Задача удалена.");
-        // НОВОЕ (ЛР8): уведомление по реальному событию «задача удалена».
         m_notification->showAnimated(QString("Задача удалена: %1").arg(text));
         logUserAction("Задача удалена: " + text);
         updateProgress();
@@ -323,7 +481,6 @@ void MainWindow::clearAll()
         const int count = m_model->rowCount();
         m_model->setStringList({});
         setStatus("Список очищен.");
-        // НОВОЕ (ЛР8): уведомление по реальному событию.
         m_notification->showAnimated(QString("Список очищен (удалено: %1)").arg(count));
         logUserAction("Список очищен");
         updateProgress();
@@ -352,11 +509,7 @@ void MainWindow::editSelectedTask()
 // ЛР3 + ЛР8: «Сохранение» со спиннером
 // ============================================================
 void MainWindow::onSave() {
-    // НОВОЕ (ЛР8): реальная фича — индикатор фоновой операции.
-    // Пока идёт эмуляция сохранения (800 мс), в правом верхнем углу
-    // крутится спиннер. GUI при этом НЕ блокируется — поле ввода
-    // и список продолжают работать (анимация идёт через цикл событий).
-    if (m_spinner->spinning()) return;   // уже сохраняем — не дублируем
+    if (m_spinner->spinning()) return;
 
     m_spinner->show();
     m_spinner->fadeIn(200);
@@ -364,7 +517,6 @@ void MainWindow::onSave() {
     setStatus("Сохранение...");
     logUserAction("Сохранение запущено");
 
-    // Эмуляция фоновой операции: через 800 мс «сохранение» завершится.
     QTimer::singleShot(800, this, &MainWindow::finishSaveAnimation);
 }
 
@@ -374,7 +526,6 @@ void MainWindow::finishSaveAnimation()
     m_spinner->fadeOut(200);
     setStatus("Данные сохранены (Ctrl+S)");
     logUserAction("Сохранение завершено");
-    // НОВОЕ (ЛР8): уведомление по завершении реального действия.
     m_notification->showAnimated("Данные сохранены (Ctrl+S)");
 }
 

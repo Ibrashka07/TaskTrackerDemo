@@ -17,16 +17,30 @@ class LoadingSpinner;
 class NotificationWidget;
 class EditTaskDialog;
 
+// НОВОЕ (ЛР9): forward declaration классов многопоточности
+class QThread;
+class TaskImporter;
+class QProgressBar;
+class QCloseEvent;
+
 class MainWindow : public QWidget
 {
     Q_OBJECT
+    // Q_OBJECT обязателен: есть слоты кнопок и вызовы connect()
 
 public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow() override;
 
 protected:
-    void resizeEvent(QResizeEvent *event) override;   // (ЛР4)
+    // НОВОЕ (ЛР4): логирование изменения размера окна
+    void resizeEvent(QResizeEvent *event) override;
+    // НОВОЕ (ЛР9): корректное завершение потока при закрытии окна
+    void closeEvent(QCloseEvent *event) override;
+
+signals:
+    // НОВОЕ (ЛР9): сигнал для запуска задачи в рабочем потоке (QueuedConnection)
+    void startImport(const QString &path);
 
 private slots:
     void moveMovableWidget(); // (ЛР2)
@@ -35,23 +49,35 @@ private slots:
 
     void onAddTask();         // (ЛР4)
     void onDeleteTask();
-    void onSave();            // (ЛР3+ЛР8: запускает «сохранение» со спиннером)
+    void onSave();
     void onSettings();
     void setCompactMode();
     void setComfortableMode();
     void dumpSizePolicies();
 
-    void addItem();           // (ЛР5) + ЛР8: уведомление + группа анимаций
-    void removeSelected();    // (ЛР5) + ЛР8: уведомление + пульс
-    void clearAll();          // (ЛР5) + ЛР8: уведомление + пульс
+    // НОВОЕ (ЛР5): CRUD через модель
+    void addItem();
+    void removeSelected();
+    void clearAll();
 
-    void onNew();             // (ЛР7)
-    void onFind();            // (ЛР7)
-    void onClearAllShortcut();// (ЛР7)
+    // НОВОЕ (ЛР7): слоты для горячих клавиш
+    void onNew();
+    void onFind();
+    void onClearAllShortcut();
 
     // НОВОЕ (ЛР8): слоты, привязанные к реальным действиям трекера
     void editSelectedTask();   // двойной клик по задаче -> EditTaskDialog (fade)
     void finishSaveAnimation();// завершение эмуляции сохранения -> уведомление
+
+    // НОВОЕ (ЛР9): слоты для работы с импортом в фоне
+    void startImportFromFile(); // Выбор файла и запуск
+    void cancelImport();        // Отмена
+    void onImportProgress(int percent); // Обновление ProgressBar
+    void onTaskImported(const QString &task); // Добавление в модель
+    void onImportFinished(int totalTasks, qint64 elapsedMs); // Завершение
+    void onImportError(const QString &message); // Ошибка
+    void onImportCancelled(); // Отмена со стороны воркера
+    void showImportedSnapshot(); // Снимок через QMutex
 
 private:
     void setupUi();
@@ -61,6 +87,10 @@ private:
     void updateProgress();     // (ЛР6+ЛР8: пульс)
     QEasingCurve selectedEasing() const;       // (ЛР8)
 
+    // НОВОЕ (ЛР9): Настройка и очистка потока
+    void setupThread();
+    void shutdownThread();
+
     QPointer<QVBoxLayout> m_rootLayout;
     QPointer<QFormLayout> m_addTaskForm;
     QPointer<LogLineEdit> m_taskNameInput;
@@ -69,9 +99,11 @@ private:
     QPointer<LogLabel> m_title;
     QPointer<LogLabel> m_status;
 
+    // НОВОЕ (ЛР5): Заменяем старую панель на Модель и View
     QStringListModel *m_model;
     QListView        *m_view;
 
+    // НОВОЕ (ЛР6): Кастомный виджет для визуализации прогресса
     class ProgressWidget *m_progressWidget;
 
     QPointer<LogButton> m_addBtn;
@@ -83,6 +115,7 @@ private:
     QPointer<LogButton> m_comfortBtn;
     QPointer<LogButton> m_dumpBtn;
 
+    // НОВОЕ (ЛР7): Фильтр для поля "Приоритет"
     NumericFilter *m_numericFilter;
 
     QTimer m_autoSaveTimer; // (ЛР3)
@@ -94,10 +127,19 @@ private:
     LoadingSpinner     *m_spinner = nullptr;        // индикатор «сохранения»
     NotificationWidget *m_notification = nullptr;   // «Задача добавлена» и т.п.
     EditTaskDialog     *m_editDialog = nullptr;     // правка задачи с fade
-
     QPointer<LogLabel> m_easingLabel;               // подпись комбобокса
-    // Комбобокс оставляем: кривую выбирает пользователь — это реальная настройка
-    class QComboBox *m_easingCombo = nullptr;
+    class QComboBox *m_easingCombo = nullptr;       // выбор кривой
+
+    // ============================================================
+    // НОВОЕ (ЛР9): Многопоточность
+    // ============================================================
+    QThread *m_importThread = nullptr;
+    QPointer<TaskImporter> m_importer; // QPointer защищает от висячих указателей
+    QProgressBar *m_importProgress = nullptr;
+    QPointer<LogButton> m_importBtn;
+    QPointer<LogButton> m_cancelImportBtn;
+    QPointer<LogButton> m_snapshotBtn;
+    bool m_importRunning = false;
 };
 
 #endif // MAINWINDOW_H

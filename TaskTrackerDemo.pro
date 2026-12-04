@@ -1,6 +1,8 @@
-QT += core gui widgets
+QT += core gui widgets concurrent
 
 CONFIG += c++17
+# На macOS console может мешать открытию окна, но для логов оставь как есть
+# CONFIG += console
 CONFIG -= app_bundle
 
 TARGET = TaskTrackerDemo
@@ -14,7 +16,8 @@ SOURCES += \
     taskdelegate.cpp \
     loadingspinner.cpp \
     notificationwidget.cpp \
-    edittaskdialog.cpp
+    edittaskdialog.cpp \
+    taskimporter.cpp
 
 HEADERS += \
     mainwindow.h \
@@ -24,4 +27,5 @@ HEADERS += \
     widgets.h \
     loadingspinner.h \
     notificationwidget.h \
-    edittaskdialog.h
+    edittaskdialog.h \
+    taskimporter.h
