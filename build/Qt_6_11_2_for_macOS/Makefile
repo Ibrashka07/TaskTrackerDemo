@@ -56,17 +56,25 @@ SOURCES       = ../../main.cpp \
 		../../mainwindow.cpp \
 		../../numericfilter.cpp \
 		../../progresswidget.cpp \
-		../../taskdelegate.cpp moc_mainwindow.cpp \
+		../../taskdelegate.cpp \
+		../../loadingspinner.cpp \
+		../../notificationwidget.cpp \
+		../../edittaskdialog.cpp moc_mainwindow.cpp \
 		moc_numericfilter.cpp \
-		moc_progresswidget.cpp
+		moc_progresswidget.cpp \
+		moc_loadingspinner.cpp
 OBJECTS       = main.o \
 		mainwindow.o \
 		numericfilter.o \
 		progresswidget.o \
 		taskdelegate.o \
+		loadingspinner.o \
+		notificationwidget.o \
+		edittaskdialog.o \
 		moc_mainwindow.o \
 		moc_numericfilter.o \
-		moc_progresswidget.o
+		moc_progresswidget.o \
+		moc_loadingspinner.o
 DIST          = /Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/features/spec_pre.prf \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/features/device_config.prf \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/common/unix.conf \
@@ -320,11 +328,17 @@ DIST          = /Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/features/spec_pr
 		../../numericfilter.h \
 		../../progresswidget.h \
 		../../taskdelegate.h \
-		../../widgets.h ../../main.cpp \
+		../../widgets.h \
+		../../loadingspinner.h \
+		../../notificationwidget.h \
+		../../edittaskdialog.h ../../main.cpp \
 		../../mainwindow.cpp \
 		../../numericfilter.cpp \
 		../../progresswidget.cpp \
-		../../taskdelegate.cpp
+		../../taskdelegate.cpp \
+		../../loadingspinner.cpp \
+		../../notificationwidget.cpp \
+		../../edittaskdialog.cpp
 QMAKE_TARGET  = TaskTrackerDemo
 DESTDIR       = 
 TARGET        = TaskTrackerDemo
@@ -869,8 +883,8 @@ dist: distdir FORCE
 distdir: FORCE
 	@test -d $(DISTDIR) || mkdir -p $(DISTDIR)
 	$(COPY_FILE) --parents $(DIST) $(DISTDIR)/
-	$(COPY_FILE) --parents ../../mainwindow.h ../../numericfilter.h ../../progresswidget.h ../../taskdelegate.h ../../widgets.h $(DISTDIR)/
-	$(COPY_FILE) --parents ../../main.cpp ../../mainwindow.cpp ../../numericfilter.cpp ../../progresswidget.cpp ../../taskdelegate.cpp $(DISTDIR)/
+	$(COPY_FILE) --parents ../../mainwindow.h ../../numericfilter.h ../../progresswidget.h ../../taskdelegate.h ../../widgets.h ../../loadingspinner.h ../../notificationwidget.h ../../edittaskdialog.h $(DISTDIR)/
+	$(COPY_FILE) --parents ../../main.cpp ../../mainwindow.cpp ../../numericfilter.cpp ../../progresswidget.cpp ../../taskdelegate.cpp ../../loadingspinner.cpp ../../notificationwidget.cpp ../../edittaskdialog.cpp $(DISTDIR)/
 
 
 clean: compiler_clean 
@@ -899,9 +913,9 @@ benchmark: first
 
 compiler_rcc_make_all:
 compiler_rcc_clean:
-compiler_moc_header_make_all: moc_mainwindow.cpp moc_numericfilter.cpp moc_progresswidget.cpp
+compiler_moc_header_make_all: moc_mainwindow.cpp moc_numericfilter.cpp moc_progresswidget.cpp moc_loadingspinner.cpp
 compiler_moc_header_clean:
-	-$(DEL_FILE) moc_mainwindow.cpp moc_numericfilter.cpp moc_progresswidget.cpp
+	-$(DEL_FILE) moc_mainwindow.cpp moc_numericfilter.cpp moc_progresswidget.cpp moc_loadingspinner.cpp
 moc_mainwindow.cpp: ../../mainwindow.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QWidget \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QPointer \
@@ -910,13 +924,13 @@ moc_mainwindow.cpp: ../../mainwindow.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QFormLayout \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QListView \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QStringListModel \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QEasingCurve \
 		../../widgets.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDebug \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QLabel \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QLineEdit \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QPushButton \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QFrame \
-		../../progresswidget.h \
 		../../numericfilter.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QObject \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc
@@ -931,6 +945,12 @@ moc_progresswidget.cpp: ../../progresswidget.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QWidget \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc
 	/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc $(DEFINES) -D__APPLE__ -D__GNUC__=4 -D__APPLE_CC__ -D__cplusplus=201402L -D__APPLE_CC__=6000 -D__clang__ -D__clang_major__=17 -D__clang_minor__=0 -D__clang_patchlevel__=0 -D__GNUC__=4 -D__GNUC_MINOR__=2 -D__GNUC_PATCHLEVEL__=1 -I/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/macx-clang -I'/Users/ibragim.kardanov/Desktop/3 курс/Основы кросплатформенного программирования /TaskTrackerDemo' -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers -I. -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include/c++/v1 -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include -F/Users/ibragim.kardanov/Qt/6.11.2/macos/lib ../../progresswidget.h -o moc_progresswidget.cpp
+
+moc_loadingspinner.cpp: ../../loadingspinner.h \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QColor \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QWidget \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc
+	/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc $(DEFINES) -D__APPLE__ -D__GNUC__=4 -D__APPLE_CC__ -D__cplusplus=201402L -D__APPLE_CC__=6000 -D__clang__ -D__clang_major__=17 -D__clang_minor__=0 -D__clang_patchlevel__=0 -D__GNUC__=4 -D__GNUC_MINOR__=2 -D__GNUC_PATCHLEVEL__=1 -I/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/macx-clang -I'/Users/ibragim.kardanov/Desktop/3 курс/Основы кросплатформенного программирования /TaskTrackerDemo' -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers -I. -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include/c++/v1 -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include -F/Users/ibragim.kardanov/Qt/6.11.2/macos/lib ../../loadingspinner.h -o moc_loadingspinner.cpp
 
 compiler_moc_objc_header_make_all:
 compiler_moc_objc_header_clean:
@@ -958,13 +978,13 @@ main.o: ../../main.cpp ../../mainwindow.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QFormLayout \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QListView \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QStringListModel \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QEasingCurve \
 		../../widgets.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDebug \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QLabel \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QLineEdit \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QPushButton \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QFrame \
-		../../progresswidget.h \
 		../../numericfilter.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QObject \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QApplication
@@ -978,25 +998,36 @@ mainwindow.o: ../../mainwindow.cpp ../../mainwindow.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QFormLayout \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QListView \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QStringListModel \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QEasingCurve \
 		../../widgets.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDebug \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QLabel \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QLineEdit \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QPushButton \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QFrame \
-		../../progresswidget.h \
 		../../numericfilter.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QObject \
 		../../taskdelegate.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QStyledItemDelegate \
+		../../progresswidget.h \
+		../../loadingspinner.h \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QColor \
+		../../notificationwidget.h \
+		../../edittaskdialog.h \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QDialog \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QString \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDateTime \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QResizeEvent \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QSizePolicy \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QHBoxLayout \
-		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QIntValidator \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QMessageBox \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QShortcut \
-		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QApplication
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QApplication \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QComboBox \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QParallelAnimationGroup \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QPauseAnimation \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QPropertyAnimation \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QSequentialAnimationGroup
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o mainwindow.o ../../mainwindow.cpp
 
 numericfilter.o: ../../numericfilter.cpp ../../numericfilter.h \
@@ -1010,7 +1041,10 @@ progresswidget.o: ../../progresswidget.cpp ../../progresswidget.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QWidget \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QPainter \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QMouseEvent \
-		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDebug
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDebug \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QEasingCurve \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QPropertyAnimation \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QSequentialAnimationGroup
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o progresswidget.o ../../progresswidget.cpp
 
 taskdelegate.o: ../../taskdelegate.cpp ../../taskdelegate.h \
@@ -1024,6 +1058,44 @@ taskdelegate.o: ../../taskdelegate.cpp ../../taskdelegate.h \
 		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QStyle
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o taskdelegate.o ../../taskdelegate.cpp
 
+loadingspinner.o: ../../loadingspinner.cpp ../../loadingspinner.h \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QColor \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QWidget \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDebug \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QEasingCurve \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QGraphicsOpacityEffect \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QPaintEvent \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QPainter \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QPropertyAnimation
+	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o loadingspinner.o ../../loadingspinner.cpp
+
+notificationwidget.o: ../../notificationwidget.cpp ../../notificationwidget.h \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QWidget \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDebug \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QEasingCurve \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QGraphicsOpacityEffect \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QLabel \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QPaintEvent \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers/QPainter \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QPauseAnimation \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QPropertyAnimation \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QSequentialAnimationGroup \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QVBoxLayout
+	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o notificationwidget.o ../../notificationwidget.cpp
+
+edittaskdialog.o: ../../edittaskdialog.cpp ../../edittaskdialog.h \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QDialog \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QString \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDebug \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QEasingCurve \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QHBoxLayout \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QLabel \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QLineEdit \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers/QPropertyAnimation \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QPushButton \
+		/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QVBoxLayout
+	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o edittaskdialog.o ../../edittaskdialog.cpp
+
 moc_mainwindow.o: moc_mainwindow.cpp 
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o moc_mainwindow.o moc_mainwindow.cpp
 
@@ -1032,6 +1104,9 @@ moc_numericfilter.o: moc_numericfilter.cpp
 
 moc_progresswidget.o: moc_progresswidget.cpp 
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o moc_progresswidget.o moc_progresswidget.cpp
+
+moc_loadingspinner.o: moc_loadingspinner.cpp 
+	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o moc_loadingspinner.o moc_loadingspinner.cpp
 
 ####### Install
 
