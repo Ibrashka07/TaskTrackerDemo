@@ -61,7 +61,7 @@ TrackerWeather::TrackerWeather(QWidget *parent)
         setLoading(false);
         showWeather(data, tr("сеть"), QDateTime::currentDateTime());
     });
-    connect(m_client, &WeatherClient::requestFailed, this, &TrackerWeather::showError);
+    connect(m_client, &WeatherClient::errorOccurred, this, &TrackerWeather::showError);
 }
 
 void TrackerWeather::setLoading(bool loading) { m_cancel->setEnabled(loading); }
@@ -87,7 +87,7 @@ void TrackerWeather::showCached()
     QDateTime stamp;
     QString error;
     if (m_client->loadFromCache(m_city->text().trimmed(), &data, &error, &stamp)) {
-        showWeather(data, tr("кэш"), stamp);
+        showWeather(data, tr("из кэша"), stamp);
     } else {
         m_title->setText(tr("Данные не найдены"));
         m_details->clear();
@@ -102,7 +102,7 @@ void TrackerWeather::showError(const QString &message)
     QDateTime stamp;
     QString error;
     if (m_client->loadFromCache(m_requested, &data, &error, &stamp)) {
-        showWeather(data, tr("кэш после ошибки"), stamp);
+        showWeather(data, tr("из кэша после ошибки"), stamp);
         m_status->setText(message + QStringLiteral("\n") + m_status->text());
     } else {
         m_title->setText(tr("Не удалось получить погоду"));

@@ -5,6 +5,8 @@
 #include <QObject>
 #include <QPointer>
 #include <QString>
+#include <QTimer>
+#include <QUrl>
 #include "weatherdata.h"
 class QNetworkAccessManager;
 class QNetworkRequest;
@@ -16,11 +18,14 @@ class WeatherClient : public QObject
     Q_OBJECT
   public:
     explicit WeatherClient(QObject *parent = nullptr);
+    WeatherClient(const QUrl &geocodingUrl, const QUrl &forecastUrl, int timeoutMs, QObject *parent = nullptr);
     void requestWeather(const QString &city);
     void cancel();
     bool loadFromCache(const QString &city, WeatherData *data, QString *error, QDateTime *savedAt = nullptr);
     static QString cacheDirectory();
   signals:
+    void dataReceived(const QJsonObject &data);
+    void errorOccurred(const QString &message);
     void weatherReceived(const WeatherData &data, bool fromCache);
     void requestFailed(const QString &message);
     void stageChanged(const QString &stage);
@@ -35,6 +40,10 @@ class WeatherClient : public QObject
     void saveToCache(const QString &city, const QJsonObject &payload, const Place &place);
     static QString cachePathFor(const QString &city);
     QNetworkAccessManager *m_manager = nullptr;
+    QUrl m_geocodingUrl;
+    QUrl m_forecastUrl;
+    int m_timeoutMs;
+    QTimer m_deadline;
     QPointer<QNetworkReply> m_pending;
     QString m_requestedCity;
     Place m_place;

@@ -25,9 +25,25 @@ QString fileKeyForCity(const QString &city)
     return result;
 }
 } // namespace
-WeatherClient::WeatherClient(QObject *parent) : QObject(parent), m_manager(new QNetworkAccessManager(this))
+WeatherClient::WeatherClient(QObject *parent)
+    : WeatherClient(QUrl(QStringLiteral("https://geocoding-api.open-meteo.com/v1/search")),
+                    QUrl(QStringLiteral("https://api.open-meteo.com/v1/forecast")), kTimeoutMs, parent)
+{
+}
+
+WeatherClient::WeatherClient(const QUrl &geocodingUrl, const QUrl &forecastUrl, int timeoutMs, QObject *parent)
+    : QObject(parent), m_manager(new QNetworkAccessManager(this)), m_geocodingUrl(geocodingUrl),
+      m_forecastUrl(forecastUrl), m_timeoutMs(qMax(1, timeoutMs))
 {
     connect(m_manager, &QNetworkAccessManager::finished, this, &WeatherClient::onFinished);
+    connect(this, &WeatherClient::requestFailed, this, &WeatherClient::errorOccurred);
+    m_deadline.setSingleShot(true);
+    connect(&m_deadline, &QTimer::timeout, this, [this] {
+        if (!m_pending)
+            return;
+        cancel();
+        emit requestFailed(QStringLiteral("Истекло время ожидания ответа (таймаут)"));
+    });
 }
 QString WeatherClient::cacheDirectory()
 {
@@ -45,7 +61,7 @@ QNetworkRequest WeatherClient::makeRequest(const QUrl &url, const QString &tag) 
     QNetworkRequest request(url);
     request.setRawHeader("User-Agent", "TaskTrackerDemo/1.0 (educational project)");
     request.setRawHeader("Accept", "application/json");
-    request.setTransferTimeout(kTimeoutMs);
+    request.setTransferTimeout(m_timeoutMs + 1000);
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     // Метка этапа: по ней общий обработчик понимает, какой это ответ.
     request.setAttribute(QNetworkRequest::User, tag);
@@ -69,7 +85,7 @@ void WeatherClient::requestWeather(const QString &city)
 }
 void WeatherClient::startGeocoding(const QString &city)
 {
-    QUrl url(QStringLiteral("https://geocoding-api.open-meteo.com/v1/search"));
+    QUrl url(m_geocodingUrl);
     QUrlQuery query;
     query.addQueryItem(QStringLiteral("name"), city);
     query.addQueryItem(QStringLiteral("count"), QStringLiteral("1"));
@@ -79,11 +95,12 @@ void WeatherClient::startGeocoding(const QString &city)
     emit stageChanged(QStringLiteral("Поиск координат города"));
     emit logLine(QStringLiteral("[HTTP] GET %1").arg(url.toString()));
     m_pending = m_manager->get(makeRequest(url, QLatin1String(kTagGeocoding)));
+    m_deadline.start(m_timeoutMs);
 }
 void WeatherClient::startWeather(const Place &place)
 {
     m_place = place;
-    QUrl url(QStringLiteral("https://api.open-meteo.com/v1/forecast"));
+    QUrl url(m_forecastUrl);
     QUrlQuery query;
     // Координаты форматируются с точкой: региональная запятая сломала бы параметр.
     query.addQueryItem(QStringLiteral("latitude"), QString::number(place.latitude, 'f', 4));
@@ -97,6 +114,7 @@ void WeatherClient::startWeather(const Place &place)
     emit stageChanged(QStringLiteral("Запрос текущей погоды"));
     emit logLine(QStringLiteral("[HTTP] GET %1").arg(url.toString()));
     m_pending = m_manager->get(makeRequest(url, QLatin1String(kTagWeather)));
+    m_deadline.start(m_timeoutMs);
 }
 void WeatherClient::onFinished(QNetworkReply *reply)
 {
@@ -106,6 +124,7 @@ void WeatherClient::onFinished(QNetworkReply *reply)
     if (m_pending != reply)
         return; // поздний ответ уже отменённого запроса
     m_pending.clear();
+    m_deadline.stop();
     const QString tag = reply->request().attribute(QNetworkRequest::User).toString();
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     const QByteArray body = reply->isOpen() ? reply->readAll() : QByteArray{};
@@ -175,6 +194,7 @@ void WeatherClient::onFinished(QNetworkReply *reply)
         saveToCache(m_requestedCity, root, m_place);
         emit logLine(QStringLiteral("[PARSE] %1").arg(data.summary()));
         emit stageChanged(QStringLiteral("Готово"));
+        emit dataReceived(root);
         emit weatherReceived(data, false);
         return;
     }
@@ -266,6 +286,7 @@ bool WeatherClient::loadFromCache(const QString &city, WeatherData *data, QStrin
 
 void WeatherClient::cancel()
 {
+    m_deadline.stop();
     auto pending = m_pending;
     m_pending.clear();
     if (pending)
