@@ -33,3 +33,7 @@ SOURCES += taskstorage.cpp
 HEADERS += taskstorage.h
 SOURCES += filemanager.cpp
 HEADERS += filemanager.h
+
+QT += sql
+SOURCES += taskdatabase.cpp
+HEADERS += taskdatabase.h
