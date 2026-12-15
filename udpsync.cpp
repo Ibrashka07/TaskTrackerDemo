@@ -151,10 +151,46 @@ bool UdpSync::send(const QJsonObject &packet, const QHostAddress &address, quint
     }
     return true;
 }
-// На этапе сокетов объявления ещё отключены.
-void UdpSync::discover() {}
-void UdpSync::sendBye() {}
-
+void UdpSync::announceLocally(const QJsonObject &packet)
+{
+    // Один адрес на том же Mac, только два известных демонстрационных порта.
+    // Это не зависит от того, как ОС распределяет общий UDP-порт на loopback.
+    for (quint16 port : {UdpSyncProtocol::kDefaultChatPort, UdpSyncProtocol::kSecondChatPort})
+        if (port != m_chatPort)
+            send(packet, QHostAddress::LocalHost, port);
+}
+void UdpSync::discover()
+{
+    if (!isRunning())
+        return;
+    QJsonObject packet;
+    packet[QStringLiteral("type")] = QStringLiteral("hello");
+    packet[QStringLiteral("id")] = m_id;
+    packet[QStringLiteral("name")] = m_name;
+    packet[QStringLiteral("port")] = int(m_chatPort);
+    const auto targets = broadcastTargets();
+    for (const QHostAddress &address : targets)
+        send(packet, address, UdpSyncProtocol::kDiscoveryPort);
+    announceLocally(packet);
+    if (targets.isEmpty())
+        emit networkError(
+            QStringLiteral("Нет активной локальной IPv4-сети: доступен только тест на одном компьютере"));
+    emit logLine(QStringLiteral("[DISCOVER] broadcast: %1 адресов; локальная проверка").arg(targets.size()));
+}
+void UdpSync::sendBye()
+{
+    if (!isRunning())
+        return;
+    QJsonObject packet;
+    packet[QStringLiteral("type")] = QStringLiteral("bye");
+    packet[QStringLiteral("id")] = m_id;
+    packet[QStringLiteral("name")] = m_name;
+    const auto targets = broadcastTargets();
+    for (const QHostAddress &address : targets)
+        send(packet, address, UdpSyncProtocol::kDiscoveryPort);
+    announceLocally(packet);
+    emit logLine(QStringLiteral("[BYE] отправлено прощание"));
+}
 QString UdpSync::sendMessage(const QHostAddress &address, quint16 port, const QString &text, bool requestAck,
                              QString *error)
 {
