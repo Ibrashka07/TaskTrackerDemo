@@ -364,7 +364,16 @@ void MainWindow::startImportFromFile()
     const QString path = QFileDialog::getOpenFileName(this, "Выберите файл с задачами", "", "Текстовые файлы (*.txt)");
     if (path.isEmpty()) return;
 
+    if (m_database.taskCount() > 0) {
+        const auto answer = QMessageBox::question(this, tr("Подтверждение импорта"),
+            tr("Импорт заменит список задач, только если все записи пройдут проверку. Продолжить?"),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+        if (answer != QMessageBox::Yes)
+            return;
+    }
     m_pendingImport.clear(); // До успешной транзакции оставляем прежние задачи.
+    m_importCancelRequested = false;
+    m_view->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_importProgress->setValue(0);
     m_importRunning = true;
     m_importBtn->setEnabled(false);
@@ -376,7 +385,8 @@ void MainWindow::startImportFromFile()
 
 void MainWindow::cancelImport()
 {
-    if (m_importer) {
+    if (m_importer && m_importRunning) {
+        m_importCancelRequested = true;
         m_importer->cancel(); // Потокобезопасный вызов
         setStatus("Запрошена отмена...");
     }
@@ -397,17 +407,25 @@ void MainWindow::onImportFinished(int totalTasks, qint64 elapsedMs)
     m_importRunning = false;
     m_importBtn->setEnabled(true);
     m_cancelImportBtn->setEnabled(false);
+    m_view->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
+    if (m_importCancelRequested) {
+        onImportCancelled();
+        return;
+    }
     QString error;
     const auto tasks = std::exchange(m_pendingImport, {});
-    if (tasks.isEmpty()) {
-        setStatus(tr("В файле нет задач. База не изменена."));
+    if (tasks.size() != totalTasks || tasks.isEmpty()) {
+        setStatus(tr("Нет полного списка для импорта. База не изменена."));
         return;
     }
     if (!m_database.replaceAll(tasks, error)) {
         databaseError(tr("Импорт отменён: прежние задачи остались в базе"), error);
         return;
     }
-    m_model->select();
+    if (!m_model->select()) {
+        databaseError(tr("Импорт записан, но таблица не обновилась"), m_model->lastError().text());
+        return;
+    }
     setStatus(tr("Импорт завершён: %1 задач за %2 мс").arg(totalTasks).arg(elapsedMs));
     m_notification->showAnimated(tr("Импортировано: %1").arg(totalTasks));
     updateProgress();
@@ -415,6 +433,7 @@ void MainWindow::onImportFinished(int totalTasks, qint64 elapsedMs)
 
 void MainWindow::onImportError(const QString &message)
 {
+    m_view->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
     m_pendingImport.clear();
     m_importRunning = false;
     m_importBtn->setEnabled(true);
@@ -426,6 +445,7 @@ void MainWindow::onImportError(const QString &message)
 
 void MainWindow::onImportCancelled()
 {
+    m_view->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
     m_pendingImport.clear();
     m_importRunning = false;
     m_importBtn->setEnabled(true);

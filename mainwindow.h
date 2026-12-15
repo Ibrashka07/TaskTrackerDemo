@@ -148,6 +148,7 @@ private:
     QPointer<LogButton> m_importBtn;
     QPointer<LogButton> m_cancelImportBtn;
     bool m_importRunning = false;
+    bool m_importCancelRequested = false;
 };
 
 #endif // MAINWINDOW_H

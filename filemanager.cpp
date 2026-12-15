@@ -1,5 +1,6 @@
 #include "filemanager.h"
 #include "taskstorage.h"
+#include "taskdatabase.h"
 #include <QInputDialog>
 #include <QMenu>
 #include <QStorageInfo>
@@ -125,6 +126,17 @@ void FileManager::warn(const QString &message)
 }
 
 namespace {
+bool activeDatabaseFile(const QString &path)
+{
+    const QFileInfo database(TaskDatabase::path());
+    const QFileInfo source(path);
+    if (source.absolutePath() != database.absolutePath())
+        return false;
+    const auto name = source.fileName();
+    const auto base = database.fileName();
+    return name == base || name == base + "-journal" || name == base + "-wal" || name == base + "-shm";
+}
+
 bool protectedEntry(const QString &path)
 {
     const QFileInfo source(path), data(TaskStorage::path());
@@ -133,7 +145,7 @@ bool protectedEntry(const QString &path)
     if (canonical.isEmpty() || dataDir.isEmpty())
         return false;
     const QString relative = QDir(canonical).relativeFilePath(dataDir);
-    return canonical == QDir(dataDir).filePath(data.fileName()) ||
+    return activeDatabaseFile(canonical) || canonical == QDir(dataDir).filePath(data.fileName()) ||
            relative == "." || (source.isDir() && !QDir::isAbsolutePath(relative)
                 && relative != ".." && !relative.startsWith("../"));
 }
@@ -153,7 +165,7 @@ void FileManager::showMenu(const QPoint &pos)
     auto *remove = menu.addAction(tr("Удалить"));
     menu.addSeparator();
     auto *properties = menu.addAction(tr("Свойства"));
-    copy->setEnabled(info.isFile() && !info.isSymLink());
+    copy->setEnabled(info.isFile() && !info.isSymLink() && !activeDatabaseFile(info.canonicalFilePath()));
     rename->setEnabled(!protectedEntry(path) && !info.isSymLink());
     remove->setEnabled(rename->isEnabled());
     auto *chosen = menu.exec(m_tree->viewport()->mapToGlobal(pos));
@@ -170,7 +182,7 @@ void FileManager::showMenu(const QPoint &pos)
 void FileManager::copyFile(const QString &path)
 {
     const QFileInfo info(path);
-    if (!info.isFile() || !info.isReadable() || info.isSymLink()) {
+    if (!info.isFile() || !info.isReadable() || info.isSymLink() || activeDatabaseFile(info.canonicalFilePath())) {
         warn(tr("Файл не найден или недоступен для копирования."));
         return;
     }

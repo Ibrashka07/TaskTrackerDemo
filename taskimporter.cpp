@@ -73,7 +73,6 @@ void TaskImporter::importFromFile(const QString &path)
     qint64 readBytes = 0;
     int totalTasks = 0;
     int lastPercent = -1;
-    int lineCounter = 0;
 
     while (!in.atEnd()) {
         const QString line = in.readLine().trimmed();
@@ -105,6 +104,11 @@ void TaskImporter::importFromFile(const QString &path)
             lastPercent = percent;
             emit progressChanged(percent);
         }
+    }
+
+    if (file.error() != QFileDevice::NoError || in.status() != QTextStream::Ok) {
+        emit errorOccurred(QStringLiteral("Ошибка чтения файла: %1").arg(file.errorString()));
+        return;
     }
 
     // Финальная синхронизация: сохраняем всё, что осталось

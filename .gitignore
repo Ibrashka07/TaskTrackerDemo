@@ -13,3 +13,7 @@ qrc_*.cpp
 /TaskTrackerDemo
 /tasks.json
 /test-fixtures/
+*.sqlite
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
