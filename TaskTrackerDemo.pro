@@ -49,3 +49,6 @@ SOURCES += weatherdata.cpp weatherclient.cpp
 HEADERS += weatherdata.h weatherclient.h
 SOURCES += trackerweather.cpp
 HEADERS += trackerweather.h
+
+SOURCES += taskexchange.cpp
+HEADERS += taskexchange.h
