@@ -3,6 +3,7 @@
 #include <QHeaderView>
 #include <QSqlError>
 #include <QSqlRecord>
+#include <QSignalBlocker>
 #include <utility>
 #include "taskdelegate.h"   // НОВОЕ (ЛР5)
 #include "progresswidget.h" // НОВОЕ (ЛР6)
@@ -59,6 +60,7 @@ MainWindow::MainWindow(QWidget *parent)
         m_taskNameInput->setEnabled(false);
         m_taskPriorityInput->setEnabled(false);
         m_view->setEnabled(false);
+        m_searchInput->setEnabled(false);
         QTimer::singleShot(0, this, [this, error] { databaseError(tr("Не удалось открыть базу задач"), error); });
     }
 }
@@ -169,6 +171,13 @@ void MainWindow::setupUi()
         if (m_model->isDirty())
             setStatus(tr("Есть несохранённые правки"));
     });
+
+    m_searchInput = new LogLineEdit(this);
+    m_searchInput->setObjectName(QStringLiteral("taskSearch"));
+    m_searchInput->setPlaceholderText(tr("Поиск по названию задачи…"));
+    m_searchInput->setClearButtonEnabled(true);
+    m_rootLayout->addWidget(m_searchInput);
+    connect(m_searchInput.data(), &QLineEdit::textChanged, this, &MainWindow::applySearch);
 
     m_view = new QTableView(this);
     m_view->setModel(m_model);
@@ -611,9 +620,44 @@ void MainWindow::onNew() {
     logUserAction("Глобальная клавиша Ctrl+N");
 }
 
-void MainWindow::onFind() {
-    setStatus("Поиск задач (Ctrl+F)");
-    logUserAction("Глобальная клавиша Ctrl+F");
+void MainWindow::onFind()
+{
+    if (m_dbReady) {
+        m_searchInput->setFocus();
+        m_searchInput->selectAll();
+    }
+}
+
+void MainWindow::applySearch(const QString &text)
+{
+    if (!m_dbReady)
+        return;
+    if (m_model->isDirty() && !saveTasks(true)) {
+        const QSignalBlocker blocker(m_searchInput);
+        m_searchInput->setText(m_activeSearch);
+        return;
+    }
+    m_activeSearch = text;
+    QString pattern = QStringLiteral("*");
+    // GLOB поддерживает регистровые пары для кириллицы и латиницы.
+    // Экранируем управляющие символы шаблона, затем кавычки SQL.
+    for (const QChar ch : text.trimmed()) {
+        if (ch == '*' || ch == '?' || ch == '[' || ch == ']')
+            pattern += QStringLiteral("[%1]").arg(ch);
+        else if (ch.toLower() != ch.toUpper())
+            pattern += QStringLiteral("[%1%2]").arg(ch.toLower(), ch.toUpper());
+        else
+            pattern += ch;
+    }
+    pattern += QLatin1Char('*');
+    pattern.replace(QLatin1Char(39), QStringLiteral("''"));
+    const QString escapedField = QStringLiteral("title GLOB '%1'").arg(pattern);
+    m_model->setFilter(text.trimmed().isEmpty() ? QString() : escapedField);
+    if (m_model->lastError().isValid()) {
+        databaseError(tr("Ошибка поиска"), m_model->lastError().text());
+        return;
+    }
+    setStatus(tr("В таблице показано: %1").arg(m_model->rowCount()));
 }
 
 void MainWindow::onClearAllShortcut() {

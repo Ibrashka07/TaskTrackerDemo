@@ -81,6 +81,9 @@ private slots:
 
 private:
     void setupUi();
+    void applySearch(const QString &text);
+    QPointer<LogLineEdit> m_searchInput;
+    QString m_activeSearch;
     bool saveTasks(bool interactive);
     void databaseError(const QString &context, const QString &error);
     TaskDatabase m_database;
