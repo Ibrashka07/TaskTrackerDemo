@@ -43,3 +43,7 @@ SOURCES += udpsync.cpp udpsyncprotocol.cpp
 HEADERS += udpsync.h udpsyncprotocol.h
 SOURCES += udpsyncwindow.cpp
 HEADERS += udpsyncwindow.h
+
+QT += network
+SOURCES += weatherdata.cpp weatherclient.cpp
+HEADERS += weatherdata.h weatherclient.h
