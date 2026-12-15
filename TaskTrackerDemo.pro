@@ -37,3 +37,7 @@ HEADERS += filemanager.h
 QT += sql
 SOURCES += taskdatabase.cpp
 HEADERS += taskdatabase.h
+
+QT += network
+SOURCES += udpsync.cpp udpsyncprotocol.cpp
+HEADERS += udpsync.h udpsyncprotocol.h
