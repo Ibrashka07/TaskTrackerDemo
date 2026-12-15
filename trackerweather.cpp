@@ -75,6 +75,14 @@ void TrackerWeather::fetch()
     }
     m_requested = city;
     QSettings().setValue("weather/lastCity", city);
+    m_client->cancel();
+    WeatherData data;
+    QDateTime stamp;
+    if (m_client->loadFromCache(city, &data, nullptr, &stamp)) {
+        setLoading(false);
+        showWeather(data, tr("из кэша (младше часа)"), stamp);
+        return;
+    }
     setLoading(true);
     m_client->requestWeather(city);
 }
@@ -101,13 +109,14 @@ void TrackerWeather::showError(const QString &message)
     WeatherData data;
     QDateTime stamp;
     QString error;
-    if (m_client->loadFromCache(m_requested, &data, &error, &stamp)) {
-        showWeather(data, tr("из кэша после ошибки"), stamp);
+    if (m_client->loadFromCache(m_requested, &data, &error, &stamp, true)) {
+        const bool stale = stamp.secsTo(QDateTime::currentDateTimeUtc()) >= WeatherClient::maxCacheAgeSeconds;
+        showWeather(data, stale ? tr("из кэша (устаревшие данные)") : tr("из кэша после ошибки"), stamp);
         m_status->setText(message + QStringLiteral("\n") + m_status->text());
     } else {
         m_title->setText(tr("Не удалось получить погоду"));
         m_details->clear();
-        m_status->setText(message);
+        m_status->setText(message + (error.isEmpty() ? QString() : QStringLiteral("\n") + error));
     }
 }
 

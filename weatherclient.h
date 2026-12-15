@@ -21,7 +21,9 @@ class WeatherClient : public QObject
     WeatherClient(const QUrl &geocodingUrl, const QUrl &forecastUrl, int timeoutMs, QObject *parent = nullptr);
     void requestWeather(const QString &city);
     void cancel();
-    bool loadFromCache(const QString &city, WeatherData *data, QString *error, QDateTime *savedAt = nullptr);
+    bool loadFromCache(const QString &city, WeatherData *data, QString *error, QDateTime *savedAt = nullptr,
+                       bool allowStale = false);
+    static constexpr qint64 maxCacheAgeSeconds = 3600;
     static QString cacheDirectory();
   signals:
     void dataReceived(const QJsonObject &data);

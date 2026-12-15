@@ -232,7 +232,7 @@ void WeatherClient::saveToCache(const QString &city, const QJsonObject &payload,
     }
     emit logLine(QStringLiteral("[CACHE] сохранено %1 байт для города %2").arg(bytes.size()).arg(city));
 }
-bool WeatherClient::loadFromCache(const QString &city, WeatherData *data, QString *error, QDateTime *savedAt)
+bool WeatherClient::loadFromCache(const QString &city, WeatherData *data, QString *error, QDateTime *savedAt, bool allowStale)
 {
     QFile file(cachePathFor(city));
     if (!file.exists())
@@ -275,11 +275,15 @@ bool WeatherClient::loadFromCache(const QString &city, WeatherData *data, QStrin
     }
     const QDateTime stamp =
         QDateTime::fromString(wrapper.value(QStringLiteral("savedAt")).toString(), Qt::ISODate);
-    if (savedAt)
-        *savedAt = stamp;
-    if (data)
-        *data = parsed;
-    const qint64 age = stamp.isValid() ? stamp.secsTo(QDateTime::currentDateTime()) : -1;
+    const qint64 age = stamp.isValid() ? stamp.secsTo(QDateTime::currentDateTimeUtc()) : -1;
+    if (age < 0 || (!allowStale && age >= maxCacheAgeSeconds)) {
+        if (error)
+            *error = age < 0 ? QStringLiteral("В кэше неверное время получения.")
+                             : QStringLiteral("Кэш устарел (%1 мин.). Получите погоду снова.").arg(age / 60);
+        return false;
+    }
+    if (savedAt) *savedAt = stamp;
+    if (data) *data = parsed;
     emit logLine(QStringLiteral("[CACHE] прочитан кэш города %1, возраст %2 с").arg(city).arg(age));
     return true;
 }
