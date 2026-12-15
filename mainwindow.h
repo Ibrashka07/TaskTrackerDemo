@@ -83,6 +83,7 @@ private slots:
 
 private:
     void setupUi();
+    void exchangeTasks(bool importing, bool xml);
     void applySearch(const QString &text);
     QPointer<LogLineEdit> m_searchInput;
     QString m_activeSearch;

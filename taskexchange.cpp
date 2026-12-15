@@ -56,8 +56,29 @@ bool save(const QString &path, const QByteArray &bytes, QString &error)
 
 QByteArray encode(const Records &records, Format format)
 {
-    if (format != Format::Json)
-        return {};
+    if (format == Format::Xml) {
+        QByteArray bytes;
+        QXmlStreamWriter writer(&bytes);
+        writer.setAutoFormatting(true);
+        writer.writeStartDocument();
+        writer.writeStartElement(QStringLiteral("tasktracker"));
+        writer.writeAttribute(QStringLiteral("version"), QStringLiteral("1"));
+        for (const auto &r : records) {
+            writer.writeStartElement(QStringLiteral("task"));
+            writer.writeAttribute(QStringLiteral("id"), QString::number(r.id));
+            writer.writeAttribute(QStringLiteral("priority"), QString::number(r.priority));
+            writer.writeAttribute(QStringLiteral("legacy"), QString::number(r.legacy));
+            // An explicit numeric reference preserves a carriage return on XML readback.
+            const auto parts = r.title.split(QLatin1Char('\r'));
+            for (qsizetype i = 0; i < parts.size(); ++i) {
+                if (i) writer.writeEntityReference(QStringLiteral("#13"));
+                writer.writeCharacters(parts[i]);
+            }
+            writer.writeEndElement();
+        }
+        writer.writeEndDocument();
+        return writer.hasError() ? QByteArray() : bytes;
+    }
     QJsonArray tasks;
     for (const auto &r : records)
         tasks.append(QJsonObject{{"id", QString::number(r.id)}, {"title", r.title},
@@ -100,8 +121,39 @@ bool decode(const QByteArray &bytes, Format format, Records &out, QString &error
         return fail(error, QStringLiteral("Документ превышает 16 МБ."));
     Records result;
     QSet<qint64> ids;
-    if (format != Format::Json)
-        return fail(error, QStringLiteral("Неподдерживаемый формат."));
+    if (format == Format::Xml) {
+        QXmlStreamReader reader(bytes);
+        while (!reader.atEnd() && !reader.isStartElement()) {
+            if (reader.readNext() == QXmlStreamReader::DTD)
+                return fail(error, QStringLiteral("Декларация DTD в файле задач не допускается."));
+        }
+        if (!reader.isStartElement() || reader.name() != QLatin1String("tasktracker")
+            || reader.attributes().value(QLatin1String("version")) != QLatin1String("1"))
+            return fail(error, QStringLiteral("Это не XML-файл задач TaskTrackerDemo версии 1."));
+        while (reader.readNextStartElement()) {
+            if (reader.name() != QLatin1String("task"))
+                return fail(error, QStringLiteral("Неожиданный элемент XML: %1.").arg(reader.name().toString()));
+            const auto attrs = reader.attributes();
+            bool idOk, priorityOk, legacyOk;
+            const auto id = attrs.value(QLatin1String("id")).toLongLong(&idOk);
+            const auto priority = attrs.value(QLatin1String("priority")).toInt(&priorityOk);
+            const auto legacy = attrs.value(QLatin1String("legacy")).toInt(&legacyOk);
+            const auto title = reader.readElementText();
+            if (reader.hasError()) break;
+            if (!idOk || !priorityOk || !legacyOk)
+                return fail(error, QStringLiteral("Запись %1: неверные атрибуты.").arg(result.size() + 1));
+            if (!appendRecord(result, ids, {id, title, priority, legacy}, error))
+                return false;
+        }
+        if (reader.isCharacters() && !reader.isWhitespace())
+            return fail(error, QStringLiteral("Вне задачи найден неожиданный текст."));
+        while (!reader.atEnd()) reader.readNext();
+        if (reader.hasError())
+            return fail(error, QStringLiteral("Повреждённый XML (строка %1): %2")
+                       .arg(reader.lineNumber()).arg(reader.errorString()));
+        out = std::move(result);
+        return true;
+    }
     QJsonParseError parsing;
     const auto doc = QJsonDocument::fromJson(bytes, &parsing);
     if (parsing.error != QJsonParseError::NoError)

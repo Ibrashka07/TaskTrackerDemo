@@ -1,6 +1,10 @@
 #include "mainwindow.h"
 #include "udpsyncwindow.h"
 #include "trackerweather.h"
+#include "taskexchange.h"
+#include <QDir>
+#include <QFileInfo>
+#include <QMenu>
 #include "filemanager.h"
 #include <QHeaderView>
 #include <QSqlError>
@@ -111,7 +115,7 @@ void MainWindow::resizeEvent(QResizeEvent *event)
 
 void MainWindow::setupUi()
 {
-    setWindowTitle("Трекер задач — ЛР №13 (SQLite + UDP + HTTP)");
+    setWindowTitle("Трекер задач — ЛР №14 (JSON / XML)");
     resize(760, 750);
 
     m_rootLayout = new QVBoxLayout(this);
@@ -263,6 +267,15 @@ void MainWindow::setupUi()
     m_rootLayout->addWidget(filesBtn);
     auto *chatBtn = new QPushButton(tr("Локальный UDP-чат…"), this);
     m_rootLayout->addWidget(chatBtn);
+    auto *exchangeBtn = new QPushButton(tr("Обмен задачами…"), this);
+    m_rootLayout->addWidget(exchangeBtn);
+    exchangeBtn->setEnabled(m_dbReady);
+    auto *exchangeMenu = new QMenu(exchangeBtn);
+    exchangeMenu->addAction(tr("Экспорт JSON"), this, [this] { exchangeTasks(false, false); });
+    exchangeMenu->addAction(tr("Импорт JSON"), this, [this] { exchangeTasks(true, false); });
+    exchangeMenu->addAction(tr("Экспорт XML"), this, [this] { exchangeTasks(false, true); });
+    exchangeMenu->addAction(tr("Импорт XML"), this, [this] { exchangeTasks(true, true); });
+    exchangeBtn->setMenu(exchangeMenu);
     auto *weatherBtn = new QPushButton(tr("Погода…"), this);
     m_rootLayout->addWidget(weatherBtn);
     connect(weatherBtn, &QPushButton::clicked, this, [this] {
@@ -807,4 +820,70 @@ QEasingCurve MainWindow::selectedEasing() const
 {
     return QEasingCurve(static_cast<QEasingCurve::Type>(
         m_easingCombo->currentData().toInt()));
+}
+
+void MainWindow::exchangeTasks(bool importing, bool xml)
+{
+    using namespace TaskExchange;
+    if (!m_dbReady) return;
+    if (m_importRunning) {
+        QMessageBox::information(this, tr("Обмен задачами"), tr("Дождитесь окончания текущего импорта."));
+        return;
+    }
+    const auto folder = directory();
+    if (folder.isEmpty()) {
+        QMessageBox::warning(this, tr("Обмен задачами"), tr("Не удалось создать папку экспорта."));
+        return;
+    }
+    const auto format = xml ? Format::Xml : Format::Json;
+    const auto label = xml ? QStringLiteral("XML") : QStringLiteral("JSON");
+    const auto suffix = xml ? QStringLiteral("xml") : QStringLiteral("json");
+    const auto filter = QStringLiteral("%1 (*.%2)").arg(label, suffix);
+    auto path = importing
+        ? QFileDialog::getOpenFileName(this, tr("Импорт %1").arg(label), folder, filter)
+        : QFileDialog::getSaveFileName(this, tr("Экспорт %1").arg(label),
+              QDir(folder).filePath(QStringLiteral("tasks.%1").arg(suffix)), filter);
+    if (path.isEmpty()) return;
+    QString error;
+    Records records;
+    if (!importing) {
+        if (QFileInfo(path).suffix().isEmpty()) path += QLatin1Char('.') + suffix;
+        if (!saveTasks(true)) return;
+        if (!readAll(m_database.connection(), records, error)) {
+            QMessageBox::warning(this, tr("Экспорт не выполнен"), error);
+            return;
+        }
+        const auto data = encode(records, format);
+        if (data.isEmpty() || !save(path, data, error)) {
+            QMessageBox::warning(this, tr("Экспорт не выполнен"),
+                error.isEmpty() ? tr("Название задачи содержит символ, недопустимый в XML.") : error);
+            return;
+        }
+        setStatus(tr("Экспорт %1: %2 задач, %3 байт.").arg(label).arg(records.size()).arg(data.size()));
+        return;
+    }
+    QByteArray bytes;
+    if (!load(path, bytes, error) || !decode(bytes, format, records, error)) {
+        QMessageBox::warning(this, tr("Импорт не выполнен"), error);
+        return;
+    }
+    if (QMessageBox::question(this, tr("Заменить задачи?"),
+        tr("Файл содержит %1 задач. Импорт заменит весь текущий список, включая скрытые фильтром задачи. "
+           "Если нужен резервный файл, сначала сделайте экспорт. Продолжить?").arg(records.size()),
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+        return;
+    // Keep unsaved table edits intact if the replacement fails.
+    if (!replaceAll(m_database.connection(), records, error)) {
+        QMessageBox::warning(this, tr("Импорт отменён: база не изменилась"), error);
+        return;
+    }
+    m_model->revertAll();
+    applySearch(QString());
+    m_searchInput->clear();
+    if (!m_model->select()) {
+        databaseError(tr("Импорт записан, но таблица не обновилась"), m_model->lastError().text());
+        return;
+    }
+    updateProgress();
+    setStatus(tr("Импорт %1: восстановлено %2 задач.").arg(label).arg(records.size()));
 }
