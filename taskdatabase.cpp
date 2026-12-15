@@ -1,4 +1,7 @@
 #include "taskdatabase.h"
+#include "taskstorage.h"
+#include <QSqlQuery>
+#include <QVariant>
 
 #include <QDir>
 #include <QFileInfo>
@@ -49,4 +52,104 @@ bool TaskDatabase::open(QString &error)
         return false;
     }
     return true;
+}
+
+namespace {
+bool insertTitles(QSqlDatabase db, const QStringList &titles, bool legacy, QString &error)
+{
+    QSqlQuery query(db);
+    if (!query.prepare(QStringLiteral("INSERT INTO tasks(title, legacy) VALUES(?, ?)"))) {
+        error = query.lastError().text();
+        return false;
+    }
+    for (const auto &title : titles) {
+        query.bindValue(0, title);
+        query.bindValue(1, legacy ? 1 : 0);
+        if (!query.exec()) {
+            error = query.lastError().text();
+            return false;
+        }
+    }
+    return true;
+}
+}
+
+bool TaskDatabase::ensureSchema(QString &error)
+{
+    QSqlQuery query(m_db);
+    if (!query.exec(QStringLiteral("PRAGMA user_version")) || !query.next()) {
+        error = query.lastError().text();
+        return false;
+    }
+    const int version = query.value(0).toInt();
+    query.finish();
+    if (version == 1) {
+        if (!query.exec(QStringLiteral("SELECT id,title,priority,legacy FROM tasks LIMIT 0"))) {
+            error = query.lastError().text();
+            return false;
+        }
+        return true;
+    }
+    if (version != 0 || !m_db.tables().isEmpty()) {
+        error = QStringLiteral("Неподдерживаемая версия или неожиданная структура базы: %1").arg(version);
+        return false;
+    }
+    QStringList initial;
+    const auto oldPath = TaskStorage::path();
+    const QFileInfo legacy(oldPath);
+    if (legacy.exists() || legacy.isSymLink()) {
+        if (!TaskStorage::load(oldPath, initial, error))
+            return false; // Не создаём пустую схему поверх неудавшейся миграции.
+    } else {
+        initial = {QStringLiteral("Купить молоко"), QStringLiteral("Сделать ЛР9"),
+                   QStringLiteral("Позвонить маме")};
+    }
+
+    if (!m_db.transaction()) {
+        error = m_db.lastError().text();
+        return false;
+    }
+    // Legacy-строки переносим как есть, включая исторические повторы.
+    // Для новых строк проверяем уникальность, а для правок — только при смене названия.
+    const QStringList statements{
+        QStringLiteral("CREATE TABLE tasks (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                       "title TEXT NOT NULL, priority INTEGER NOT NULL DEFAULT 1 "
+                       "CHECK(typeof(priority)='integer' AND priority BETWEEN 1 AND 5), "
+                       "legacy INTEGER NOT NULL DEFAULT 0 CHECK(legacy IN(0,1)), "
+                       "CHECK(legacy=1 OR length(trim(title))>0))"),
+        QStringLiteral("CREATE INDEX idx_tasks_title ON tasks(title COLLATE NOCASE)"),
+        QStringLiteral("CREATE TRIGGER tasks_unique_insert BEFORE INSERT ON tasks "
+                       "WHEN NEW.legacy=0 AND EXISTS(SELECT 1 FROM tasks WHERE title=NEW.title COLLATE NOCASE) "
+                       "BEGIN SELECT RAISE(ABORT, 'UNIQUE: tasks.title'); END"),
+        QStringLiteral("CREATE TRIGGER tasks_unique_update BEFORE UPDATE OF title ON tasks "
+                       "WHEN NEW.title<>OLD.title AND EXISTS(SELECT 1 FROM tasks "
+                       "WHERE id<>OLD.id AND title=NEW.title COLLATE NOCASE) "
+                       "BEGIN SELECT RAISE(ABORT, 'UNIQUE: tasks.title'); END"),
+        QStringLiteral("CREATE TRIGGER tasks_nonblank_update BEFORE UPDATE OF title ON tasks "
+                       "WHEN length(trim(NEW.title))=0 BEGIN SELECT RAISE(ABORT, 'CHECK: tasks.title'); END"),
+    };
+    for (const auto &sql : statements) {
+        if (!query.exec(sql)) {
+            error = query.lastError().text();
+            m_db.rollback();
+            return false;
+        }
+    }
+    if (!insertTitles(m_db, initial, true, error)
+        || !query.exec(QStringLiteral("PRAGMA user_version=1"))
+        || !m_db.commit()) {
+        if (error.isEmpty())
+            error = query.lastError().isValid() ? query.lastError().text() : m_db.lastError().text();
+        m_db.rollback();
+        return false;
+    }
+    qInfo("[SQLITE] schema ready; initial tasks: %lld", static_cast<long long>(initial.size()));
+    return true;
+}
+
+int TaskDatabase::taskCount() const
+{
+    QSqlQuery query(m_db);
+    return query.exec(QStringLiteral("SELECT COUNT(*) FROM tasks")) && query.next()
+        ? query.value(0).toInt() : -1;
 }
