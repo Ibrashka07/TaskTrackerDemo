@@ -6,10 +6,11 @@
 #include <QVBoxLayout>
 #include <QTimer>          // НОВОЕ (ЛР3): таймер автосохранения
 #include <QFormLayout>     // НОВОЕ (ЛР4): адаптивная форма
-#include <QListView>       // НОВОЕ (ЛР5): View для списка
-#include <QStringListModel>// НОВОЕ (ЛР5): Модель данных
+#include <QTableView>       // НОВОЕ (ЛР5): View для списка
+#include <QSqlTableModel>// НОВОЕ (ЛР5): Модель данных
 #include <QEasingCurve>    // НОВОЕ (ЛР8): кривые анимации
 #include "widgets.h"
+#include "taskdatabase.h"
 #include "numericfilter.h" // НОВОЕ (ЛР7): фильтр для цифр
 
 // НОВОЕ (ЛР8): forward declaration классов анимаций
@@ -66,7 +67,7 @@ private slots:
     void onClearAllShortcut();
 
     // НОВОЕ (ЛР8): слоты, привязанные к реальным действиям трекера
-    void editSelectedTask();   // двойной клик по задаче -> EditTaskDialog (fade)
+    void editSelectedTask();   // Ctrl+E: альтернативный диалог с анимацией
     void finishSaveAnimation();// завершение анимации сохранения -> уведомление
 
     // НОВОЕ (ЛР9): слоты для работы с импортом в фоне
@@ -80,10 +81,11 @@ private slots:
 
 private:
     void setupUi();
-    void loadTasks();
     bool saveTasks(bool interactive);
-    bool m_tasksDirty = false;
-    bool m_storageBlocked = false;
+    void databaseError(const QString &context, const QString &error);
+    TaskDatabase m_database;
+    bool m_dbReady = false;
+    QStringList m_pendingImport;
     bool m_autoSaveFailed = false;
     void setStatus(const QString &text);
     void setupAutoSave();      // (ЛР3)
@@ -104,8 +106,8 @@ private:
     QPointer<LogLabel> m_status;
 
     // НОВОЕ (ЛР5): Заменяем старую панель на Модель и View
-    QStringListModel *m_model;
-    QListView        *m_view;
+    QSqlTableModel *m_model;
+    QTableView     *m_view;
 
     // НОВОЕ (ЛР6): Кастомный виджет для визуализации прогресса
     class ProgressWidget *m_progressWidget;

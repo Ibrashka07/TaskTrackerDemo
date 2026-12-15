@@ -1,7 +1,9 @@
 #include "mainwindow.h"
-#include "taskstorage.h"
 #include "filemanager.h"
-#include <QFileInfo>
+#include <QHeaderView>
+#include <QSqlError>
+#include <QSqlRecord>
+#include <utility>
 #include "taskdelegate.h"   // НОВОЕ (ЛР5)
 #include "progresswidget.h" // НОВОЕ (ЛР6)
 #include "numericfilter.h"  // НОВОЕ (ЛР7)
@@ -39,21 +41,35 @@ MainWindow::MainWindow(QWidget *parent)
     m_spinner(nullptr), m_notification(nullptr), m_editDialog(nullptr),
     m_importThread(nullptr), m_importProgress(nullptr)
 {
+    QString error;
+    m_dbReady = m_database.open(error) && m_database.ensureSchema(error);
     setupUi();
-    const auto dirty = [this] { m_tasksDirty = true; };
-    connect(m_model, &QStringListModel::rowsInserted, this, dirty);
-    connect(m_model, &QStringListModel::rowsRemoved, this, dirty);
-    connect(m_model, &QStringListModel::dataChanged, this, dirty);
-    connect(m_model, &QStringListModel::modelReset, this, dirty);
-    loadTasks();
-    setupAutoSave();   // (ЛР3)
-    setupThread();     // НОВОЕ (ЛР9)
+    if (m_dbReady && !m_model->select()) {
+        m_dbReady = false;
+        error = m_model->lastError().text();
+    }
+    if (m_dbReady) {
+        setStatus(tr("В базе SQLite: %1 задач").arg(m_database.taskCount()));
+        setupAutoSave();
+        setupThread();
+    } else {
+        for (auto *button : {m_addBtn.data(), m_deleteBtn.data(), m_saveBtn.data(),
+                             m_settingsBtn.data(), m_importBtn.data()})
+            button->setEnabled(false);
+        m_taskNameInput->setEnabled(false);
+        m_taskPriorityInput->setEnabled(false);
+        m_view->setEnabled(false);
+        QTimer::singleShot(0, this, [this, error] { databaseError(tr("Не удалось открыть базу задач"), error); });
+    }
 }
 
 MainWindow::~MainWindow()
 {
     m_autoSaveTimer.stop();
     shutdownThread(); // НОВОЕ (ЛР9): Корректно убиваем поток
+    m_view->setModel(nullptr);
+    delete m_model; // Модель должна освободить ссылку до закрытия QSqlDatabase.
+    m_model = nullptr;
     qDebug() << "[DESTROY] MainWindow";
 }
 
@@ -63,10 +79,9 @@ MainWindow::~MainWindow()
 // ============================================================
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-    if (m_tasksDirty && !saveTasks(false)) {
+    if (m_dbReady && m_model->isDirty() && !saveTasks(false)) {
         const auto answer = QMessageBox::question(this, tr("Завершение работы"),
-            m_storageBlocked ? tr("Файл задач не прочитан. Закрыть без сохранения, оставив файл без изменений?")
-                             : tr("Не удалось сохранить задачи. Закрыть без сохранения?"),
+            tr("Не удалось сохранить задачи. Закрыть без сохранения?"),
             QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
         if (answer != QMessageBox::Yes) {
             event->ignore();
@@ -90,7 +105,7 @@ void MainWindow::resizeEvent(QResizeEvent *event)
 
 void MainWindow::setupUi()
 {
-    setWindowTitle("Трекер задач — ЛР №10");
+    setWindowTitle("Трекер задач — ЛР №11 (SQLite)");
     resize(760, 750);
 
     m_rootLayout = new QVBoxLayout(this);
@@ -139,18 +154,34 @@ void MainWindow::setupUi()
     m_rootLayout->addLayout(progressRow);
 
     // ============ ЛР5: MODEL-VIEW ============
-    m_model = new QStringListModel(this);
-    m_model->setStringList({"Купить молоко", "Сделать ЛР9", "Позвонить маме"});
+    m_model = new QSqlTableModel(this, m_database.connection());
+    if (m_dbReady) {
+        m_model->setTable(QStringLiteral("tasks"));
+        m_model->setSort(TaskDatabase::Id, Qt::AscendingOrder);
+        m_model->setEditStrategy(QSqlTableModel::OnManualSubmit);
+        m_model->setHeaderData(TaskDatabase::Title, Qt::Horizontal, tr("Задача"));
+        m_model->setHeaderData(TaskDatabase::Priority, Qt::Horizontal, tr("Приоритет"));
+    }
+    connect(m_model, &QSqlTableModel::rowsInserted, this, &MainWindow::updateProgress);
+    connect(m_model, &QSqlTableModel::rowsRemoved, this, &MainWindow::updateProgress);
+    connect(m_model, &QSqlTableModel::modelReset, this, &MainWindow::updateProgress);
+    connect(m_model, &QSqlTableModel::dataChanged, this, [this] {
+        if (m_model->isDirty())
+            setStatus(tr("Есть несохранённые правки"));
+    });
 
-    connect(m_model, &QStringListModel::rowsInserted, this, &MainWindow::updateProgress);
-    connect(m_model, &QStringListModel::rowsRemoved, this, &MainWindow::updateProgress);
-    connect(m_model, &QStringListModel::modelReset, this, &MainWindow::updateProgress);
-
-    m_view = new QListView(this);
+    m_view = new QTableView(this);
     m_view->setModel(m_model);
+    m_view->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_view->setSelectionMode(QAbstractItemView::SingleSelection);
-    m_view->setEditTriggers(QAbstractItemView::NoEditTriggers); // редактирование через наш диалог
-    m_view->setItemDelegate(new TaskDelegate(m_view));
+    m_view->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
+    if (m_dbReady) {
+        m_view->setColumnHidden(TaskDatabase::Id, true);
+        m_view->setColumnHidden(TaskDatabase::Legacy, true);
+        m_view->horizontalHeader()->setSectionResizeMode(TaskDatabase::Title, QHeaderView::Stretch);
+        m_view->horizontalHeader()->setSectionResizeMode(TaskDatabase::Priority, QHeaderView::ResizeToContents);
+    }
+    m_view->setItemDelegateForColumn(TaskDatabase::Title, new TaskDelegate(m_view));
     m_view->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     m_rootLayout->addWidget(m_view, 1);
 
@@ -234,15 +265,16 @@ void MainWindow::setupUi()
 
     connect(m_view->selectionModel(), &QItemSelectionModel::selectionChanged,
             this, [this](const QItemSelection &, const QItemSelection &) {
-                setStatus("Выбрана задача: " + m_view->currentIndex().data().toString());
+                setStatus("Выбрана задача: " + m_view->currentIndex().siblingAtColumn(TaskDatabase::Title).data().toString());
             });
 
     connect(m_addBtn.data(), &QPushButton::clicked, this, [this]() {
         logUserAction("Добавление через кнопку");
     });
 
-    // НОВОЕ (ЛР8): двойной клик по задаче -> диалог правки с плавным появлением.
-    connect(m_view, &QListView::doubleClicked, this, &MainWindow::editSelectedTask);
+    // Старый анимированный диалог доступен отдельно; двойной щелчок редактирует ячейку.
+    auto *scEdit = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_E), this);
+    connect(scEdit, &QShortcut::activated, this, &MainWindow::editSelectedTask);
 
     // НОВОЕ (ЛР8): кнопка «Сохранить» пишет JSON и показывает подтверждение.
     connect(m_saveBtn.data(), &QPushButton::clicked, this, &MainWindow::onSave);
@@ -318,12 +350,12 @@ void MainWindow::shutdownThread()
 // ============================================================
 void MainWindow::startImportFromFile()
 {
-    if (m_importRunning) return;
+    if (!m_dbReady || m_importRunning || !saveTasks(true)) return;
 
     const QString path = QFileDialog::getOpenFileName(this, "Выберите файл с задачами", "", "Текстовые файлы (*.txt)");
     if (path.isEmpty()) return;
 
-    m_model->setStringList({}); // Очищаем перед импортом
+    m_pendingImport.clear(); // До успешной транзакции оставляем прежние задачи.
     m_importProgress->setValue(0);
     m_importRunning = true;
     m_importBtn->setEnabled(false);
@@ -348,10 +380,7 @@ void MainWindow::onImportProgress(int percent)
 
 void MainWindow::onTaskImported(const QString &task)
 {
-    // Добавляем задачу в модель прямо в GUI-потоке
-    int row = m_model->rowCount();
-    m_model->insertRow(row);
-    m_model->setData(m_model->index(row, 0), task, Qt::EditRole);
+    m_pendingImport.append(task);
 }
 
 void MainWindow::onImportFinished(int totalTasks, qint64 elapsedMs)
@@ -359,14 +388,25 @@ void MainWindow::onImportFinished(int totalTasks, qint64 elapsedMs)
     m_importRunning = false;
     m_importBtn->setEnabled(true);
     m_cancelImportBtn->setEnabled(false);
-
-    setStatus(QString("Импорт завершен: %1 задач за %2 мс").arg(totalTasks).arg(elapsedMs));
-    m_notification->showAnimated(QString("Импортировано: %1").arg(totalTasks));
+    QString error;
+    const auto tasks = std::exchange(m_pendingImport, {});
+    if (tasks.isEmpty()) {
+        setStatus(tr("В файле нет задач. База не изменена."));
+        return;
+    }
+    if (!m_database.replaceAll(tasks, error)) {
+        databaseError(tr("Импорт отменён: прежние задачи остались в базе"), error);
+        return;
+    }
+    m_model->select();
+    setStatus(tr("Импорт завершён: %1 задач за %2 мс").arg(totalTasks).arg(elapsedMs));
+    m_notification->showAnimated(tr("Импортировано: %1").arg(totalTasks));
     updateProgress();
 }
 
 void MainWindow::onImportError(const QString &message)
 {
+    m_pendingImport.clear();
     m_importRunning = false;
     m_importBtn->setEnabled(true);
     m_cancelImportBtn->setEnabled(false);
@@ -377,6 +417,7 @@ void MainWindow::onImportError(const QString &message)
 
 void MainWindow::onImportCancelled()
 {
+    m_pendingImport.clear();
     m_importRunning = false;
     m_importBtn->setEnabled(true);
     m_cancelImportBtn->setEnabled(false);
@@ -390,7 +431,7 @@ void MainWindow::onImportCancelled()
 // ============================================================
 void MainWindow::updateProgress()
 {
-    if (!m_progressWidget) return;
+    if (!m_progressWidget || !m_model) return;
     int total = m_model->rowCount();
     int completed = (total > 0) ? total - 1 : 0;
     m_progressWidget->setProgress(completed, total);
@@ -402,15 +443,33 @@ void MainWindow::updateProgress()
 // ============================================================
 void MainWindow::addItem()
 {
+    if (!m_dbReady || m_importRunning || !saveTasks(true)) return;
     const QString text = m_taskNameInput->text().trimmed();
     if (text.isEmpty()) {
         setStatus("Ошибка: введите название задачи!");
         return;
     }
 
-    const int row = m_model->rowCount();
-    m_model->insertRow(row);
-    m_model->setData(m_model->index(row, 0), text, Qt::EditRole);
+    const auto rawPriority = m_taskPriorityInput->text().trimmed();
+    bool ok = false;
+    const int priority = rawPriority.isEmpty() ? 1 : rawPriority.toInt(&ok);
+    if (!rawPriority.isEmpty() && (!ok || priority < 1 || priority > 5)) {
+        setStatus(tr("Приоритет должен быть от 1 до 5"));
+        return;
+    }
+    QSqlRecord record = m_model->record();
+    record.setGenerated(TaskDatabase::Id, false);
+    record.setValue(TaskDatabase::Title, text);
+    record.setValue(TaskDatabase::Priority, priority);
+    record.setValue(TaskDatabase::Legacy, 0);
+    if (!m_model->insertRecord(-1, record)) {
+        databaseError(tr("Не удалось подготовить новую задачу"), m_model->lastError().text());
+        return;
+    }
+    if (!saveTasks(true)) {
+        m_model->revertAll();
+        return;
+    }
 
     m_taskNameInput->clear();
     m_taskNameInput->setFocus();
@@ -458,7 +517,8 @@ void MainWindow::addItem()
 
 void MainWindow::removeSelected()
 {
-    const QModelIndex current = m_view->currentIndex();
+    if (!m_dbReady || m_importRunning) return;
+    const auto current = m_view->currentIndex().siblingAtColumn(TaskDatabase::Title);
     if (!current.isValid()) {
         setStatus("Ничего не выбрано для удаления!");
         return;
@@ -468,7 +528,14 @@ void MainWindow::removeSelected()
                                        "Удалить задачу: " + text + "?",
                                        QMessageBox::Yes | QMessageBox::No);
     if (reply == QMessageBox::Yes) {
-        m_model->removeRow(current.row());
+        if (!m_model->removeRow(current.row())) {
+            databaseError(tr("Не удалось удалить задачу"), m_model->lastError().text());
+            return;
+        }
+        if (!saveTasks(true)) {
+            m_model->revertAll();
+            return;
+        }
         setStatus("Задача удалена.");
         m_notification->showAnimated(QString("Задача удалена: %1").arg(text));
         logUserAction("Задача удалена: " + text);
@@ -478,18 +545,19 @@ void MainWindow::removeSelected()
 
 void MainWindow::clearAll()
 {
-    if (m_model->rowCount() == 0) return;
-    auto reply = QMessageBox::question(this, "Очистка",
-                                       "Удалить ВСЕ задачи?",
-                                       QMessageBox::Yes | QMessageBox::No);
-    if (reply == QMessageBox::Yes) {
-        const int count = m_model->rowCount();
-        m_model->setStringList({});
-        setStatus("Список очищен.");
-        m_notification->showAnimated(QString("Список очищен (удалено: %1)").arg(count));
-        logUserAction("Список очищен");
-        updateProgress();
+    if (!m_dbReady || m_importRunning || m_database.taskCount() <= 0) return;
+    const auto reply = QMessageBox::question(this, tr("Очистка"), tr("Удалить все задачи из базы?"),
+                                             QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+    if (reply != QMessageBox::Yes) return;
+    QString error;
+    if (!m_database.replaceAll({}, error)) {
+        databaseError(tr("Не удалось очистить список"), error);
+        return;
     }
+    m_model->revertAll();
+    m_model->select();
+    setStatus(tr("Список очищен."));
+    m_notification->showAnimated(tr("Список очищен"));
 }
 
 // ============================================================
@@ -497,7 +565,8 @@ void MainWindow::clearAll()
 // ============================================================
 void MainWindow::editSelectedTask()
 {
-    const QModelIndex current = m_view->currentIndex();
+    if (!m_dbReady || m_importRunning) return;
+    const auto current = m_view->currentIndex().siblingAtColumn(TaskDatabase::Title);
     if (!current.isValid()) return;
 
     const QString oldText = current.data().toString();
@@ -514,7 +583,7 @@ void MainWindow::editSelectedTask()
 // ЛР3 + ЛР8: «Сохранение» со спиннером
 // ============================================================
 void MainWindow::onSave() {
-    if (m_spinner->spinning() || !saveTasks(true)) return;
+    if (!m_dbReady || m_importRunning || m_spinner->spinning() || !saveTasks(true)) return;
 
     m_spinner->show();
     m_spinner->fadeIn(200);
@@ -578,54 +647,46 @@ void MainWindow::onAddTask() {}
 void MainWindow::onDeleteTask() {}
 void MainWindow::onSettings() {}
 
-void MainWindow::loadTasks()
+void MainWindow::databaseError(const QString &context, const QString &error)
 {
-    const auto path = TaskStorage::path();
-    const QFileInfo info(path);
-    const QFileInfo parent(info.absolutePath());
-    if (!path.isEmpty() && !info.exists() && !info.isSymLink()
-        && (!parent.exists() || (parent.isReadable() && parent.isExecutable()))) {
-        setStatus(tr("Первый запуск: список сохранится в JSON."));
-        return;
-    }
-    QStringList tasks;
-    QString error;
-    if (TaskStorage::load(path, tasks, error)) {
-        m_model->setStringList(tasks);
-        m_tasksDirty = false;
-        setStatus(tr("Восстановлено задач: %1").arg(tasks.size()));
-        qInfo().noquote() << "[JSON] восстановление:" << path << tasks.size();
-    } else {
-        m_storageBlocked = true;
-        QTimer::singleShot(0, this, [this, error] {
-            QMessageBox::warning(this, tr("Не удалось загрузить задачи"),
-                error + tr("\nИсходный файл не будет перезаписан автоматически."));
-        });
-    }
+    const QString detail = error.contains(QStringLiteral("UNIQUE"), Qt::CaseInsensitive)
+        ? tr("Задача с таким названием уже есть.\\n%1").arg(error) : error;
+    setStatus(context);
+    qWarning().noquote() << "[SQLITE]" << context << detail;
+    QMessageBox::warning(this, context, detail);
 }
 
 bool MainWindow::saveTasks(bool interactive)
 {
-    if (m_storageBlocked) {
-        if (!interactive || QMessageBox::question(this, tr("Заменить файл задач?"),
-            tr("Существующий JSON не удалось прочитать. Заменить его текущим списком?"),
-            QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
-            return false;
-    }
-    QString error;
-    const auto path = TaskStorage::path();
-    if (!TaskStorage::save(path, m_model->stringList(), error)) {
-        setStatus(error);
-        qWarning().noquote() << "[JSON]" << error;
+    if (!m_dbReady)
+        return false;
+    if (!m_model->isDirty())
+        return true;
+    auto db = m_database.connection();
+    const auto fail = [this, interactive](const QString &error) {
         if (interactive || !m_autoSaveFailed)
-            QMessageBox::warning(this, tr("Ошибка сохранения задач"), error);
+            databaseError(tr("Не удалось сохранить правки"), error);
         m_autoSaveFailed = true;
         return false;
+    };
+    if (!db.transaction())
+        return fail(db.lastError().text());
+    if (!m_model->submitAll()) {
+        const auto error = m_model->lastError().text();
+        db.rollback();
+        // После отката перечитываем базу: в модели ранее обработанные строки могли измениться.
+        m_model->revertAll();
+        m_model->select();
+        return fail(error);
+    }
+    if (!db.commit()) {
+        const auto error = db.lastError().text();
+        db.rollback();
+        m_model->select();
+        return fail(error);
     }
     m_autoSaveFailed = false;
-    m_tasksDirty = false;
-    m_storageBlocked = false;
-    qInfo().noquote() << "[JSON] сохранено:" << path << m_model->rowCount();
+    qInfo().noquote() << "[SQLITE] сохранено:" << m_database.taskCount();
     return true;
 }
 
@@ -633,7 +694,7 @@ void MainWindow::setupAutoSave()
 {
     m_autoSaveTimer.setInterval(60000);
     connect(&m_autoSaveTimer, &QTimer::timeout, this, [this] {
-        if (m_tasksDirty && saveTasks(false))
+        if (!m_importRunning && m_model->isDirty() && saveTasks(false))
             setStatus(tr("Автосохранение: %1").arg(QDateTime::currentDateTime().toString("HH:mm:ss")));
     });
     m_autoSaveTimer.start();

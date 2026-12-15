@@ -153,3 +153,27 @@ int TaskDatabase::taskCount() const
     return query.exec(QStringLiteral("SELECT COUNT(*) FROM tasks")) && query.next()
         ? query.value(0).toInt() : -1;
 }
+
+bool TaskDatabase::replaceAll(const QStringList &titles, QString &error)
+{
+    if (!m_db.transaction()) {
+        error = m_db.lastError().text();
+        return false;
+    }
+    QSqlQuery query(m_db);
+    if (!query.exec(QStringLiteral("DELETE FROM tasks"))) {
+        error = query.lastError().text();
+        m_db.rollback();
+        return false;
+    }
+    if (!insertTitles(m_db, titles, false, error)) {
+        m_db.rollback();
+        return false;
+    }
+    if (!m_db.commit()) {
+        error = m_db.lastError().text();
+        m_db.rollback();
+        return false;
+    }
+    return true;
+}
