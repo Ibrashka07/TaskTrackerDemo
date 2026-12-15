@@ -205,9 +205,7 @@ void MainWindow::setupUi()
     auto *importRow = new QHBoxLayout();
     m_importBtn       = new LogButton("Импорт из файла...", this);
     m_cancelImportBtn = new LogButton("Отмена импорта", this);
-    m_snapshotBtn     = new LogButton("Снимок (QMutex)", this);
     m_cancelImportBtn->setEnabled(false);
-    m_snapshotBtn->setEnabled(false);
 
     m_importProgress = new QProgressBar(this);
     m_importProgress->setRange(0, 100);
@@ -215,7 +213,6 @@ void MainWindow::setupUi()
 
     importRow->addWidget(m_importBtn.data());
     importRow->addWidget(m_cancelImportBtn.data());
-    importRow->addWidget(m_snapshotBtn.data());
     importRow->addWidget(m_importProgress, 1);
     m_rootLayout->addLayout(importRow);
     auto *filesBtn = new QPushButton(tr("Файловый менеджер…"), this);
@@ -253,7 +250,6 @@ void MainWindow::setupUi()
     // НОВОЕ (ЛР9): Кнопки импорта
     connect(m_importBtn.data(), &QPushButton::clicked, this, &MainWindow::startImportFromFile);
     connect(m_cancelImportBtn.data(), &QPushButton::clicked, this, &MainWindow::cancelImport);
-    connect(m_snapshotBtn.data(), &QPushButton::clicked, this, &MainWindow::showImportedSnapshot);
 
     // ============ ЛР7: ГОРЯЧИЕ КЛАВИШИ ============
     auto *scSave = new QShortcut(QKeySequence::Save, this);
@@ -332,7 +328,6 @@ void MainWindow::startImportFromFile()
     m_importRunning = true;
     m_importBtn->setEnabled(false);
     m_cancelImportBtn->setEnabled(true);
-    m_snapshotBtn->setEnabled(true);
     setStatus("Импорт запущен...");
 
     emit startImport(path); // Отправляем сигнал в поток
@@ -364,7 +359,6 @@ void MainWindow::onImportFinished(int totalTasks, qint64 elapsedMs)
     m_importRunning = false;
     m_importBtn->setEnabled(true);
     m_cancelImportBtn->setEnabled(false);
-    m_snapshotBtn->setEnabled(false);
 
     setStatus(QString("Импорт завершен: %1 задач за %2 мс").arg(totalTasks).arg(elapsedMs));
     m_notification->showAnimated(QString("Импортировано: %1").arg(totalTasks));
@@ -376,7 +370,6 @@ void MainWindow::onImportError(const QString &message)
     m_importRunning = false;
     m_importBtn->setEnabled(true);
     m_cancelImportBtn->setEnabled(false);
-    m_snapshotBtn->setEnabled(false);
 
     setStatus("Ошибка: " + message);
     QMessageBox::critical(this, "Ошибка импорта", message);
@@ -387,22 +380,9 @@ void MainWindow::onImportCancelled()
     m_importRunning = false;
     m_importBtn->setEnabled(true);
     m_cancelImportBtn->setEnabled(false);
-    m_snapshotBtn->setEnabled(false);
 
     setStatus("Импорт отменен пользователем.");
     m_notification->showAnimated("Импорт отменен");
-}
-
-void MainWindow::showImportedSnapshot()
-{
-    if (!m_importer) return;
-
-    // НОВОЕ (ЛР9): потокобезопасно забираем данные под QMutex
-    QStringList snapshot = m_importer->currentTasks();
-    QMessageBox::information(this, "Снимок из потока",
-                             QString("Прочитано на данный момент: %1 задач.\nПервая задача: %2")
-                                 .arg(snapshot.size())
-                                 .arg(snapshot.isEmpty() ? "нет" : snapshot.first()));
 }
 
 // ============================================================

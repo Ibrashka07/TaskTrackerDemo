@@ -77,7 +77,6 @@ private slots:
     void onImportFinished(int totalTasks, qint64 elapsedMs); // Завершение
     void onImportError(const QString &message); // Ошибка
     void onImportCancelled(); // Отмена со стороны воркера
-    void showImportedSnapshot(); // Снимок через QMutex
 
 private:
     void setupUi();
@@ -143,7 +142,6 @@ private:
     QProgressBar *m_importProgress = nullptr;
     QPointer<LogButton> m_importBtn;
     QPointer<LogButton> m_cancelImportBtn;
-    QPointer<LogButton> m_snapshotBtn;
     bool m_importRunning = false;
 };
 
