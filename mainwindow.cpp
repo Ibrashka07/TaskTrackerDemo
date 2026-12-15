@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 #include "udpsyncwindow.h"
+#include "trackerweather.h"
 #include "filemanager.h"
 #include <QHeaderView>
 #include <QSqlError>
@@ -110,7 +111,7 @@ void MainWindow::resizeEvent(QResizeEvent *event)
 
 void MainWindow::setupUi()
 {
-    setWindowTitle("Трекер задач — ЛР №12 (SQLite + UDP)");
+    setWindowTitle("Трекер задач — ЛР №13 (SQLite + UDP + HTTP)");
     resize(760, 750);
 
     m_rootLayout = new QVBoxLayout(this);
@@ -262,6 +263,15 @@ void MainWindow::setupUi()
     m_rootLayout->addWidget(filesBtn);
     auto *chatBtn = new QPushButton(tr("Локальный UDP-чат…"), this);
     m_rootLayout->addWidget(chatBtn);
+    auto *weatherBtn = new QPushButton(tr("Погода…"), this);
+    m_rootLayout->addWidget(weatherBtn);
+    connect(weatherBtn, &QPushButton::clicked, this, [this] {
+        if (!m_weatherWindow)
+            m_weatherWindow = new TrackerWeather(this);
+        m_weatherWindow->show();
+        m_weatherWindow->raise();
+        m_weatherWindow->activateWindow();
+    });
     m_udpWindow = new UdpSyncWindow(this);
     m_udpWindow->setObjectName(QStringLiteral("trackerUdpChat"));
     connect(chatBtn, &QPushButton::clicked, this, [this] {

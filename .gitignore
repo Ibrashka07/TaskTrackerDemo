@@ -18,3 +18,5 @@ qrc_*.cpp
 *.sqlite-shm
 *.sqlite-wal
 /udp-chat*.log
+
+/weather-cache/

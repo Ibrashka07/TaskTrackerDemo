@@ -47,3 +47,5 @@ HEADERS += udpsyncwindow.h
 QT += network
 SOURCES += weatherdata.cpp weatherclient.cpp
 HEADERS += weatherdata.h weatherclient.h
+SOURCES += trackerweather.cpp
+HEADERS += trackerweather.h

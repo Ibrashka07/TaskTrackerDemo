@@ -22,6 +22,7 @@ class EditTaskDialog;
 class QThread;
 class TaskImporter;
 class UdpSyncWindow;
+class TrackerWeather;
 class QProgressBar;
 class QCloseEvent;
 
@@ -149,6 +150,7 @@ private:
     QPointer<LogButton> m_importBtn;
     QPointer<LogButton> m_cancelImportBtn;
     UdpSyncWindow *m_udpWindow = nullptr;
+    TrackerWeather *m_weatherWindow = nullptr;
     bool m_importRunning = false;
     bool m_importCancelRequested = false;
 };
