@@ -32,7 +32,7 @@ WeatherClient::WeatherClient(QObject *parent) : QObject(parent), m_manager(new Q
 QString WeatherClient::cacheDirectory()
 {
     const QString dir = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
-                            .filePath(QStringLiteral("cache"));
+                            .filePath(QStringLiteral("weather-cache"));
     QDir().mkpath(dir);
     return dir;
 }
@@ -262,4 +262,12 @@ bool WeatherClient::loadFromCache(const QString &city, WeatherData *data, QStrin
     const qint64 age = stamp.isValid() ? stamp.secsTo(QDateTime::currentDateTime()) : -1;
     emit logLine(QStringLiteral("[CACHE] прочитан кэш города %1, возраст %2 с").arg(city).arg(age));
     return true;
+}
+
+void WeatherClient::cancel()
+{
+    auto pending = m_pending;
+    m_pending.clear();
+    if (pending)
+        pending->abort();
 }

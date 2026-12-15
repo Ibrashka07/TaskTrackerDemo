@@ -17,6 +17,7 @@ class WeatherClient : public QObject
   public:
     explicit WeatherClient(QObject *parent = nullptr);
     void requestWeather(const QString &city);
+    void cancel();
     bool loadFromCache(const QString &city, WeatherData *data, QString *error, QDateTime *savedAt = nullptr);
     static QString cacheDirectory();
   signals:
