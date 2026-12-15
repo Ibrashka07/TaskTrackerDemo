@@ -29,3 +29,5 @@ HEADERS += \
     notificationwidget.h \
     edittaskdialog.h \
     taskimporter.h
+SOURCES += taskstorage.cpp
+HEADERS += taskstorage.h
