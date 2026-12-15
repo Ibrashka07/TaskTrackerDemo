@@ -1,0 +1,15 @@
+build*/
+.qmake.stash
+Makefile*
+*.o
+moc_*
+*.moc
+ui_*.h
+qrc_*.cpp
+*.app/
+*.pro.user*
+.qtcreator/
+.DS_Store
+/TaskTrackerDemo
+/tasks.json
+/test-fixtures/
