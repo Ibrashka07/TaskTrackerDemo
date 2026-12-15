@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 #include "taskstorage.h"
+#include "filemanager.h"
 #include <QFileInfo>
 #include "taskdelegate.h"   // НОВОЕ (ЛР5)
 #include "progresswidget.h" // НОВОЕ (ЛР6)
@@ -217,6 +218,12 @@ void MainWindow::setupUi()
     importRow->addWidget(m_snapshotBtn.data());
     importRow->addWidget(m_importProgress, 1);
     m_rootLayout->addLayout(importRow);
+    auto *filesBtn = new QPushButton(tr("Файловый менеджер…"), this);
+    m_rootLayout->addWidget(filesBtn);
+    connect(filesBtn, &QPushButton::clicked, this, [this] {
+        FileManager manager(this);
+        manager.exec();
+    });
 
     m_status = new LogLabel("Статус: готово", this);
     m_status->setWordWrap(true);

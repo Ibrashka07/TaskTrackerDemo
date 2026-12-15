@@ -31,3 +31,5 @@ HEADERS += \
     taskimporter.h
 SOURCES += taskstorage.cpp
 HEADERS += taskstorage.h
+SOURCES += filemanager.cpp
+HEADERS += filemanager.h
