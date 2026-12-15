@@ -1,4 +1,6 @@
 #include "mainwindow.h"
+#include "taskstorage.h"
+#include <QFileInfo>
 #include "taskdelegate.h"   // НОВОЕ (ЛР5)
 #include "progresswidget.h" // НОВОЕ (ЛР6)
 #include "numericfilter.h"  // НОВОЕ (ЛР7)
@@ -37,6 +39,12 @@ MainWindow::MainWindow(QWidget *parent)
     m_importThread(nullptr), m_importProgress(nullptr)
 {
     setupUi();
+    const auto dirty = [this] { m_tasksDirty = true; };
+    connect(m_model, &QStringListModel::rowsInserted, this, dirty);
+    connect(m_model, &QStringListModel::rowsRemoved, this, dirty);
+    connect(m_model, &QStringListModel::dataChanged, this, dirty);
+    connect(m_model, &QStringListModel::modelReset, this, dirty);
+    loadTasks();
     setupAutoSave();   // (ЛР3)
     setupThread();     // НОВОЕ (ЛР9)
 }
@@ -54,6 +62,16 @@ MainWindow::~MainWindow()
 // ============================================================
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    if (m_tasksDirty && !saveTasks(false)) {
+        const auto answer = QMessageBox::question(this, tr("Завершение работы"),
+            m_storageBlocked ? tr("Файл задач не прочитан. Закрыть без сохранения, оставив файл без изменений?")
+                             : tr("Не удалось сохранить задачи. Закрыть без сохранения?"),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+        if (answer != QMessageBox::Yes) {
+            event->ignore();
+            return;
+        }
+    }
     shutdownThread();
     QWidget::closeEvent(event);
 }
@@ -71,7 +89,7 @@ void MainWindow::resizeEvent(QResizeEvent *event)
 
 void MainWindow::setupUi()
 {
-    setWindowTitle("Трекер задач: ЛР9 (Многопоточность)");
+    setWindowTitle("Трекер задач — ЛР №10");
     resize(760, 750);
 
     m_rootLayout = new QVBoxLayout(this);
@@ -222,7 +240,7 @@ void MainWindow::setupUi()
     // НОВОЕ (ЛР8): двойной клик по задаче -> диалог правки с плавным появлением.
     connect(m_view, &QListView::doubleClicked, this, &MainWindow::editSelectedTask);
 
-    // НОВОЕ (ЛР8): кнопка «Сохранить» запускает эмуляцию сохранения со спиннером.
+    // НОВОЕ (ЛР8): кнопка «Сохранить» пишет JSON и показывает подтверждение.
     connect(m_saveBtn.data(), &QPushButton::clicked, this, &MainWindow::onSave);
 
     // НОВОЕ (ЛР9): Кнопки импорта
@@ -509,7 +527,7 @@ void MainWindow::editSelectedTask()
 // ЛР3 + ЛР8: «Сохранение» со спиннером
 // ============================================================
 void MainWindow::onSave() {
-    if (m_spinner->spinning()) return;
+    if (m_spinner->spinning() || !saveTasks(true)) return;
 
     m_spinner->show();
     m_spinner->fadeIn(200);
@@ -573,12 +591,63 @@ void MainWindow::onAddTask() {}
 void MainWindow::onDeleteTask() {}
 void MainWindow::onSettings() {}
 
-void MainWindow::setupAutoSave() {
+void MainWindow::loadTasks()
+{
+    const auto path = TaskStorage::path();
+    const QFileInfo info(path);
+    const QFileInfo parent(info.absolutePath());
+    if (!path.isEmpty() && !info.exists() && !info.isSymLink()
+        && (!parent.exists() || (parent.isReadable() && parent.isExecutable()))) {
+        setStatus(tr("Первый запуск: список сохранится в JSON."));
+        return;
+    }
+    QStringList tasks;
+    QString error;
+    if (TaskStorage::load(path, tasks, error)) {
+        m_model->setStringList(tasks);
+        m_tasksDirty = false;
+        setStatus(tr("Восстановлено задач: %1").arg(tasks.size()));
+        qInfo().noquote() << "[JSON] восстановление:" << path << tasks.size();
+    } else {
+        m_storageBlocked = true;
+        QTimer::singleShot(0, this, [this, error] {
+            QMessageBox::warning(this, tr("Не удалось загрузить задачи"),
+                error + tr("\nИсходный файл не будет перезаписан автоматически."));
+        });
+    }
+}
+
+bool MainWindow::saveTasks(bool interactive)
+{
+    if (m_storageBlocked) {
+        if (!interactive || QMessageBox::question(this, tr("Заменить файл задач?"),
+            tr("Существующий JSON не удалось прочитать. Заменить его текущим списком?"),
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+            return false;
+    }
+    QString error;
+    const auto path = TaskStorage::path();
+    if (!TaskStorage::save(path, m_model->stringList(), error)) {
+        setStatus(error);
+        qWarning().noquote() << "[JSON]" << error;
+        if (interactive || !m_autoSaveFailed)
+            QMessageBox::warning(this, tr("Ошибка сохранения задач"), error);
+        m_autoSaveFailed = true;
+        return false;
+    }
+    m_autoSaveFailed = false;
+    m_tasksDirty = false;
+    m_storageBlocked = false;
+    qInfo().noquote() << "[JSON] сохранено:" << path << m_model->rowCount();
+    return true;
+}
+
+void MainWindow::setupAutoSave()
+{
     m_autoSaveTimer.setInterval(60000);
-    connect(&m_autoSaveTimer, &QTimer::timeout, this, [this]() {
-        const QString timestamp = QDateTime::currentDateTime().toString("hh:mm:ss");
-        qDebug() << "[AUTOSAVE]" << timestamp << "Автосохранение данных...";
-        setStatus(QString("Автосохранение выполнено в %1").arg(timestamp));
+    connect(&m_autoSaveTimer, &QTimer::timeout, this, [this] {
+        if (m_tasksDirty && saveTasks(false))
+            setStatus(tr("Автосохранение: %1").arg(QDateTime::currentDateTime().toString("HH:mm:ss")));
     });
     m_autoSaveTimer.start();
 }

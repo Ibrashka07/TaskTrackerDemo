@@ -67,7 +67,7 @@ private slots:
 
     // НОВОЕ (ЛР8): слоты, привязанные к реальным действиям трекера
     void editSelectedTask();   // двойной клик по задаче -> EditTaskDialog (fade)
-    void finishSaveAnimation();// завершение эмуляции сохранения -> уведомление
+    void finishSaveAnimation();// завершение анимации сохранения -> уведомление
 
     // НОВОЕ (ЛР9): слоты для работы с импортом в фоне
     void startImportFromFile(); // Выбор файла и запуск
@@ -81,6 +81,11 @@ private slots:
 
 private:
     void setupUi();
+    void loadTasks();
+    bool saveTasks(bool interactive);
+    bool m_tasksDirty = false;
+    bool m_storageBlocked = false;
+    bool m_autoSaveFailed = false;
     void setStatus(const QString &text);
     void setupAutoSave();      // (ЛР3)
     void logUserAction(const QString &action); // (ЛР3)
