@@ -1,4 +1,8 @@
 #include "filemanager.h"
+#include "taskstorage.h"
+#include <QInputDialog>
+#include <QMenu>
+#include <QStorageInfo>
 
 #include <QDir>
 #include <QFile>
@@ -52,6 +56,8 @@ FileManager::FileManager(QWidget *parent)
         if (!dir.isEmpty())
             setRoot(dir);
     });
+    m_tree->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_tree, &QTreeView::customContextMenuRequested, this, &FileManager::showMenu);
     connect(view, &QPushButton::clicked, this, &FileManager::preview);
     connect(m_tree->selectionModel(), &QItemSelectionModel::currentChanged,
             this, &FileManager::showMetadata);
@@ -116,4 +122,129 @@ void FileManager::preview()
 void FileManager::warn(const QString &message)
 {
     QMessageBox::warning(this, tr("Ошибка файловой операции"), message);
+}
+
+namespace {
+bool protectedEntry(const QString &path)
+{
+    const QFileInfo source(path), data(TaskStorage::path());
+    const QString canonical = source.canonicalFilePath();
+    const QString dataDir = QDir(data.absolutePath()).canonicalPath();
+    if (canonical.isEmpty() || dataDir.isEmpty())
+        return false;
+    const QString relative = QDir(canonical).relativeFilePath(dataDir);
+    return canonical == QDir(dataDir).filePath(data.fileName()) ||
+           relative == "." || (source.isDir() && !QDir::isAbsolutePath(relative)
+                && relative != ".." && !relative.startsWith("../"));
+}
+}
+
+void FileManager::showMenu(const QPoint &pos)
+{
+    const QModelIndex index = m_tree->indexAt(pos);
+    if (!index.isValid())
+        return;
+    const auto path = m_model->filePath(index);
+    const QFileInfo info(path);
+    m_tree->setCurrentIndex(index);
+    QMenu menu(this);
+    auto *copy = menu.addAction(tr("Копировать…"));
+    auto *rename = menu.addAction(tr("Переименовать…"));
+    auto *remove = menu.addAction(tr("Удалить"));
+    menu.addSeparator();
+    auto *properties = menu.addAction(tr("Свойства"));
+    copy->setEnabled(info.isFile() && !info.isSymLink());
+    rename->setEnabled(!protectedEntry(path) && !info.isSymLink());
+    remove->setEnabled(rename->isEnabled());
+    auto *chosen = menu.exec(m_tree->viewport()->mapToGlobal(pos));
+    if (chosen == copy)
+        copyFile(path);
+    else if (chosen == rename)
+        renameEntry(path);
+    else if (chosen == remove)
+        removeEntry(path);
+    else if (chosen == properties)
+        showMetadata();
+}
+
+void FileManager::copyFile(const QString &path)
+{
+    const QFileInfo info(path);
+    if (!info.isFile() || !info.isReadable() || info.isSymLink()) {
+        warn(tr("Файл не найден или недоступен для копирования."));
+        return;
+    }
+    const auto target = QFileDialog::getSaveFileName(this, tr("Куда скопировать"), path,
+                                                    {}, nullptr, QFileDialog::DontConfirmOverwrite);
+    if (target.isEmpty())
+        return;
+    const QFileInfo dest(target), dir(dest.absolutePath());
+    if (dest.exists() || dest.isSymLink()) {
+        warn(tr("Файл назначения уже существует. Выберите другое имя; перезапись отключена."));
+        return;
+    }
+    if (!dir.isDir() || !dir.isWritable()) {
+        warn(tr("Каталог назначения не существует или недоступен для записи."));
+        return;
+    }
+    const QStorageInfo disk(dir.absoluteFilePath());
+    if (disk.isValid() && disk.isReady() && disk.bytesAvailable() >= 0
+        && disk.bytesAvailable() < info.size()) {
+        warn(tr("Недостаточно места на диске назначения."));
+        return;
+    }
+    QFile file(path);
+    if (!file.copy(target))
+        warn(tr("Копирование не удалось: %1").arg(file.errorString()));
+}
+
+void FileManager::renameEntry(const QString &path)
+{
+    const QFileInfo info(path);
+    if (!info.exists() || info.isSymLink() || protectedEntry(path)
+        || !QFileInfo(info.absolutePath()).isWritable()) {
+        warn(tr("Объект не найден, защищён или нет прав на изменение каталога."));
+        return;
+    }
+    bool ok = false;
+    const auto name = QInputDialog::getText(this, tr("Переименование"), tr("Новое имя:"),
+                                           QLineEdit::Normal, info.fileName(), &ok).trimmed();
+    if (!ok || name == info.fileName())
+        return;
+    if (name.isEmpty() || name == "." || name == ".." ||
+        name.contains('/') || name.contains('\\') || name.contains(':')) {
+        warn(tr("Укажите простое имя без разделителей пути."));
+        return;
+    }
+    QDir dir(info.absolutePath());
+    const QFileInfo target(dir.filePath(name));
+    if (target.exists() || target.isSymLink()) {
+        warn(tr("Это имя уже занято."));
+        return;
+    }
+    if (!dir.rename(info.fileName(), name))
+        warn(tr("Переименование не удалось. Проверьте права и имя."));
+}
+
+void FileManager::removeEntry(const QString &path)
+{
+    const QFileInfo info(path);
+    if (!info.exists() || info.isSymLink() || protectedEntry(path)
+        || !QFileInfo(info.absolutePath()).isWritable()) {
+        warn(tr("Объект не найден, защищён или нет прав на изменение каталога."));
+        return;
+    }
+    if (QMessageBox::question(this, tr("Удаление"),
+        tr("Удалить безвозвратно %1?\n%2").arg(info.isDir() ? tr("пустой каталог") : tr("файл"), path),
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+        return;
+    if (info.isDir()) {
+        if (!QDir(info.absolutePath()).rmdir(info.fileName()))
+            warn(tr("Не удалось удалить каталог. Удалять можно только пустые каталоги."));
+    } else {
+        QFile file(path);
+        if (!file.remove())
+            warn(tr("Не удалось удалить файл: %1").arg(file.errorString()));
+    }
+    showMetadata();
 }
