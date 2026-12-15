@@ -21,6 +21,7 @@ class EditTaskDialog;
 // НОВОЕ (ЛР9): forward declaration классов многопоточности
 class QThread;
 class TaskImporter;
+class UdpSyncWindow;
 class QProgressBar;
 class QCloseEvent;
 
@@ -147,6 +148,7 @@ private:
     QProgressBar *m_importProgress = nullptr;
     QPointer<LogButton> m_importBtn;
     QPointer<LogButton> m_cancelImportBtn;
+    UdpSyncWindow *m_udpWindow = nullptr;
     bool m_importRunning = false;
     bool m_importCancelRequested = false;
 };

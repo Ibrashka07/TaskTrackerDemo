@@ -1,4 +1,5 @@
 #include "mainwindow.h"
+#include "udpsyncwindow.h"
 #include "filemanager.h"
 #include <QHeaderView>
 #include <QSqlError>
@@ -68,6 +69,7 @@ MainWindow::MainWindow(QWidget *parent)
 MainWindow::~MainWindow()
 {
     m_autoSaveTimer.stop();
+    if (m_udpWindow) m_udpWindow->shutdown();
     shutdownThread(); // НОВОЕ (ЛР9): Корректно убиваем поток
     m_view->setModel(nullptr);
     delete m_model; // Модель должна освободить ссылку до закрытия QSqlDatabase.
@@ -91,6 +93,7 @@ void MainWindow::closeEvent(QCloseEvent *event)
         }
     }
     shutdownThread();
+    if (m_udpWindow) m_udpWindow->shutdown();
     QWidget::closeEvent(event);
 }
 
@@ -107,7 +110,7 @@ void MainWindow::resizeEvent(QResizeEvent *event)
 
 void MainWindow::setupUi()
 {
-    setWindowTitle("Трекер задач — ЛР №11 (SQLite)");
+    setWindowTitle("Трекер задач — ЛР №12 (SQLite + UDP)");
     resize(760, 750);
 
     m_rootLayout = new QVBoxLayout(this);
@@ -257,6 +260,16 @@ void MainWindow::setupUi()
     m_rootLayout->addLayout(importRow);
     auto *filesBtn = new QPushButton(tr("Файловый менеджер…"), this);
     m_rootLayout->addWidget(filesBtn);
+    auto *chatBtn = new QPushButton(tr("Локальный UDP-чат…"), this);
+    m_rootLayout->addWidget(chatBtn);
+    m_udpWindow = new UdpSyncWindow(this);
+    m_udpWindow->setObjectName(QStringLiteral("trackerUdpChat"));
+    connect(chatBtn, &QPushButton::clicked, this, [this] {
+        m_udpWindow->show();
+        m_udpWindow->raise();
+        m_udpWindow->activateWindow();
+    });
+    QTimer::singleShot(0, m_udpWindow, &UdpSyncWindow::autoStart);
     connect(filesBtn, &QPushButton::clicked, this, [this] {
         FileManager manager(this);
         manager.exec();

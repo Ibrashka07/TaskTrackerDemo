@@ -41,3 +41,5 @@ HEADERS += taskdatabase.h
 QT += network
 SOURCES += udpsync.cpp udpsyncprotocol.cpp
 HEADERS += udpsync.h udpsyncprotocol.h
+SOURCES += udpsyncwindow.cpp
+HEADERS += udpsyncwindow.h
