@@ -66,13 +66,17 @@ SOURCES       = ../../main.cpp \
 		../../taskdatabase.cpp \
 		../../udpsync.cpp \
 		../../udpsyncprotocol.cpp \
-		../../udpsyncwindow.cpp moc_mainwindow.cpp \
+		../../udpsyncwindow.cpp \
+		../../weatherdata.cpp \
+		../../weatherclient.cpp \
+		../../trackerweather.cpp moc_mainwindow.cpp \
 		moc_numericfilter.cpp \
 		moc_progresswidget.cpp \
 		moc_loadingspinner.cpp \
 		moc_taskimporter.cpp \
 		moc_udpsync.cpp \
-		moc_udpsyncwindow.cpp
+		moc_udpsyncwindow.cpp \
+		moc_weatherclient.cpp
 OBJECTS       = main.o \
 		mainwindow.o \
 		numericfilter.o \
@@ -88,13 +92,17 @@ OBJECTS       = main.o \
 		udpsync.o \
 		udpsyncprotocol.o \
 		udpsyncwindow.o \
+		weatherdata.o \
+		weatherclient.o \
+		trackerweather.o \
 		moc_mainwindow.o \
 		moc_numericfilter.o \
 		moc_progresswidget.o \
 		moc_loadingspinner.o \
 		moc_taskimporter.o \
 		moc_udpsync.o \
-		moc_udpsyncwindow.o
+		moc_udpsyncwindow.o \
+		moc_weatherclient.o
 DIST          = /Qt/6.11.2/macos/mkspecs/features/spec_pre.prf \
 		/Qt/6.11.2/macos/mkspecs/features/device_config.prf \
 		/Qt/6.11.2/macos/mkspecs/common/unix.conf \
@@ -358,7 +366,10 @@ DIST          = /Qt/6.11.2/macos/mkspecs/features/spec_pre.prf \
 		../../taskdatabase.h \
 		../../udpsync.h \
 		../../udpsyncprotocol.h \
-		../../udpsyncwindow.h ../../main.cpp \
+		../../udpsyncwindow.h \
+		../../weatherdata.h \
+		../../weatherclient.h \
+		../../trackerweather.h ../../main.cpp \
 		../../mainwindow.cpp \
 		../../numericfilter.cpp \
 		../../progresswidget.cpp \
@@ -372,7 +383,10 @@ DIST          = /Qt/6.11.2/macos/mkspecs/features/spec_pre.prf \
 		../../taskdatabase.cpp \
 		../../udpsync.cpp \
 		../../udpsyncprotocol.cpp \
-		../../udpsyncwindow.cpp
+		../../udpsyncwindow.cpp \
+		../../weatherdata.cpp \
+		../../weatherclient.cpp \
+		../../trackerweather.cpp
 QMAKE_TARGET  = TaskTrackerDemo
 DESTDIR       = 
 TARGET        = TaskTrackerDemo
@@ -923,8 +937,8 @@ dist: distdir FORCE
 distdir: FORCE
 	@test -d $(DISTDIR) || mkdir -p $(DISTDIR)
 	$(COPY_FILE) --parents $(DIST) $(DISTDIR)/
-	$(COPY_FILE) --parents ../../mainwindow.h ../../numericfilter.h ../../progresswidget.h ../../taskdelegate.h ../../widgets.h ../../loadingspinner.h ../../notificationwidget.h ../../edittaskdialog.h ../../taskimporter.h ../../taskstorage.h ../../filemanager.h ../../taskdatabase.h ../../udpsync.h ../../udpsyncprotocol.h ../../udpsyncwindow.h $(DISTDIR)/
-	$(COPY_FILE) --parents ../../main.cpp ../../mainwindow.cpp ../../numericfilter.cpp ../../progresswidget.cpp ../../taskdelegate.cpp ../../loadingspinner.cpp ../../notificationwidget.cpp ../../edittaskdialog.cpp ../../taskimporter.cpp ../../taskstorage.cpp ../../filemanager.cpp ../../taskdatabase.cpp ../../udpsync.cpp ../../udpsyncprotocol.cpp ../../udpsyncwindow.cpp $(DISTDIR)/
+	$(COPY_FILE) --parents ../../mainwindow.h ../../numericfilter.h ../../progresswidget.h ../../taskdelegate.h ../../widgets.h ../../loadingspinner.h ../../notificationwidget.h ../../edittaskdialog.h ../../taskimporter.h ../../taskstorage.h ../../filemanager.h ../../taskdatabase.h ../../udpsync.h ../../udpsyncprotocol.h ../../udpsyncwindow.h ../../weatherdata.h ../../weatherclient.h ../../trackerweather.h $(DISTDIR)/
+	$(COPY_FILE) --parents ../../main.cpp ../../mainwindow.cpp ../../numericfilter.cpp ../../progresswidget.cpp ../../taskdelegate.cpp ../../loadingspinner.cpp ../../notificationwidget.cpp ../../edittaskdialog.cpp ../../taskimporter.cpp ../../taskstorage.cpp ../../filemanager.cpp ../../taskdatabase.cpp ../../udpsync.cpp ../../udpsyncprotocol.cpp ../../udpsyncwindow.cpp ../../weatherdata.cpp ../../weatherclient.cpp ../../trackerweather.cpp $(DISTDIR)/
 
 
 clean: compiler_clean 
@@ -953,9 +967,9 @@ benchmark: first
 
 compiler_rcc_make_all:
 compiler_rcc_clean:
-compiler_moc_header_make_all: moc_mainwindow.cpp moc_numericfilter.cpp moc_progresswidget.cpp moc_loadingspinner.cpp moc_taskimporter.cpp moc_udpsync.cpp moc_udpsyncwindow.cpp
+compiler_moc_header_make_all: moc_mainwindow.cpp moc_numericfilter.cpp moc_progresswidget.cpp moc_loadingspinner.cpp moc_taskimporter.cpp moc_udpsync.cpp moc_udpsyncwindow.cpp moc_weatherclient.cpp
 compiler_moc_header_clean:
-	-$(DEL_FILE) moc_mainwindow.cpp moc_numericfilter.cpp moc_progresswidget.cpp moc_loadingspinner.cpp moc_taskimporter.cpp moc_udpsync.cpp moc_udpsyncwindow.cpp
+	-$(DEL_FILE) moc_mainwindow.cpp moc_numericfilter.cpp moc_progresswidget.cpp moc_loadingspinner.cpp moc_taskimporter.cpp moc_udpsync.cpp moc_udpsyncwindow.cpp moc_weatherclient.cpp
 moc_mainwindow.cpp: ../../mainwindow.h \
 		../../../../Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QWidget \
 		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QPointer \
@@ -1019,6 +1033,20 @@ moc_udpsyncwindow.cpp: ../../udpsyncwindow.h \
 		../../../../Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QWidget \
 		../../../../Qt/6.11.2/macos/libexec/moc
 	/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc $(DEFINES) -D__APPLE__ -D__GNUC__=4 -D__APPLE_CC__ -D__cplusplus=201402L -D__APPLE_CC__=6000 -D__clang__ -D__clang_major__=17 -D__clang_minor__=0 -D__clang_patchlevel__=0 -D__GNUC__=4 -D__GNUC_MINOR__=2 -D__GNUC_PATCHLEVEL__=1 -I/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/macx-clang -I/Users/ibragim.kardanov/Desktop/TaskTrackerDemo -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtConcurrent.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtSql.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtNetwork.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers -I. -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include/c++/v1 -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include -F/Users/ibragim.kardanov/Qt/6.11.2/macos/lib ../../udpsyncwindow.h -o moc_udpsyncwindow.cpp
+
+moc_weatherclient.cpp: ../../weatherclient.h \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDateTime \
+		../../../../Qt/6.11.2/macos/lib/QtNetwork.framework/Headers/QNetworkReply \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QObject \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QPointer \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QString \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QTimer \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QUrl \
+		../../weatherdata.h \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QJsonObject \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QMetaType \
+		../../../../Qt/6.11.2/macos/libexec/moc
+	/Users/ibragim.kardanov/Qt/6.11.2/macos/libexec/moc $(DEFINES) -D__APPLE__ -D__GNUC__=4 -D__APPLE_CC__ -D__cplusplus=201402L -D__APPLE_CC__=6000 -D__clang__ -D__clang_major__=17 -D__clang_minor__=0 -D__clang_patchlevel__=0 -D__GNUC__=4 -D__GNUC_MINOR__=2 -D__GNUC_PATCHLEVEL__=1 -I/Users/ibragim.kardanov/Qt/6.11.2/macos/mkspecs/macx-clang -I/Users/ibragim.kardanov/Desktop/TaskTrackerDemo -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtWidgets.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtGui.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtConcurrent.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtSql.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtNetwork.framework/Headers -I/Users/ibragim.kardanov/Qt/6.11.2/macos/lib/QtCore.framework/Headers -I. -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include/c++/v1 -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/17/include -I/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk/usr/include -I/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/include -F/Users/ibragim.kardanov/Qt/6.11.2/macos/lib ../../weatherclient.h -o moc_weatherclient.cpp
 
 compiler_moc_objc_header_make_all:
 compiler_moc_objc_header_clean:
@@ -1084,8 +1112,10 @@ mainwindow.o: ../../mainwindow.cpp ../../mainwindow.h \
 		../../udpsyncwindow.h \
 		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QHash \
 		../../../../Qt/6.11.2/macos/lib/QtNetwork.framework/Headers/QHostAddress \
-		../../filemanager.h \
+		../../trackerweather.h \
 		../../../../Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QDialog \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDateTime \
+		../../filemanager.h \
 		../../../../Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QHeaderView \
 		../../../../Qt/6.11.2/macos/lib/QtSql.framework/Headers/QSqlError \
 		../../../../Qt/6.11.2/macos/lib/QtSql.framework/Headers/QSqlRecord \
@@ -1100,7 +1130,6 @@ mainwindow.o: ../../mainwindow.cpp ../../mainwindow.h \
 		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QString \
 		../../taskimporter.h \
 		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QMutex \
-		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDateTime \
 		../../../../Qt/6.11.2/macos/lib/QtGui.framework/Headers/QResizeEvent \
 		../../../../Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QSizePolicy \
 		../../../../Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QHBoxLayout \
@@ -1305,6 +1334,60 @@ udpsyncwindow.o: ../../udpsyncwindow.cpp ../../udpsyncwindow.h \
 		../../../../Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QVBoxLayout
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o udpsyncwindow.o ../../udpsyncwindow.cpp
 
+weatherdata.o: ../../weatherdata.cpp ../../weatherdata.h \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDateTime \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QJsonObject \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QMetaType \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QString \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QJsonArray \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QJsonValue \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QLocale
+	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o weatherdata.o ../../weatherdata.cpp
+
+weatherclient.o: ../../weatherclient.cpp ../../weatherclient.h \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDateTime \
+		../../../../Qt/6.11.2/macos/lib/QtNetwork.framework/Headers/QNetworkReply \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QObject \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QPointer \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QString \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QTimer \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QUrl \
+		../../weatherdata.h \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QJsonObject \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QMetaType \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDir \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QFile \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QSaveFile \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QJsonDocument \
+		../../../../Qt/6.11.2/macos/lib/QtNetwork.framework/Headers/QNetworkAccessManager \
+		../../../../Qt/6.11.2/macos/lib/QtNetwork.framework/Headers/QNetworkRequest \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QStandardPaths \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QUrlQuery
+	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o weatherclient.o ../../weatherclient.cpp
+
+trackerweather.o: ../../trackerweather.cpp ../../trackerweather.h \
+		../../../../Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QDialog \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QDateTime \
+		../../weatherclient.h \
+		../../../../Qt/6.11.2/macos/lib/QtNetwork.framework/Headers/QNetworkReply \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QObject \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QPointer \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QString \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QTimer \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QUrl \
+		../../weatherdata.h \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QJsonObject \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QMetaType \
+		../../../../Qt/6.11.2/macos/lib/QtGui.framework/Headers/QCloseEvent \
+		../../../../Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QHBoxLayout \
+		../../../../Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QLabel \
+		../../../../Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QLineEdit \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QLocale \
+		../../../../Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QPushButton \
+		../../../../Qt/6.11.2/macos/lib/QtCore.framework/Headers/QSettings \
+		../../../../Qt/6.11.2/macos/lib/QtWidgets.framework/Headers/QVBoxLayout
+	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o trackerweather.o ../../trackerweather.cpp
+
 moc_mainwindow.o: moc_mainwindow.cpp 
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o moc_mainwindow.o moc_mainwindow.cpp
 
@@ -1325,6 +1408,9 @@ moc_udpsync.o: moc_udpsync.cpp
 
 moc_udpsyncwindow.o: moc_udpsyncwindow.cpp 
 	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o moc_udpsyncwindow.o moc_udpsyncwindow.cpp
+
+moc_weatherclient.o: moc_weatherclient.cpp 
+	$(CXX) -c $(CXXFLAGS) $(INCPATH) -o moc_weatherclient.o moc_weatherclient.cpp
 
 ####### Install
 
