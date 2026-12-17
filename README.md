@@ -208,3 +208,19 @@ Qt Core, XCB и SQLite. Результат — папка `dist/linux`. Для �
 Документация: [CMake в Qt](https://doc.qt.io/qt-6/cmake-get-started.html),
 [windeployqt](https://doc.qt.io/qt-6/windows-deployment.html),
 [linuxdeployqt](https://github.com/probonopd/linuxdeployqt).
+
+### Проверенный Linux-комплект
+
+CMake Release собрался на macOS и Debian 13. Штатный linuxdeployqt
+ограничивает допустимую версию glibc и отказался работать на Debian 13.
+Проверенный AppDir для Debian 13 x86-64 собран через linuxdeploy с Qt-плагином.
+AppRun запустился из перенесённой папки с чистым PATH и без заданного
+LD_LIBRARY_PATH: Qt и драйвер SQLite загрузились из дистрибутива.
+Совместимость со старыми Linux не проверялась.
+
+## ЛР №17 · Платформенное поведение (КТ-6.3)
+
+На Windows приложение использует системный трей, если он доступен.
+На Linux уведомления дублируются в консоль. Встроенная плашка работает
+как резервный вариант. Команды «Сохранить», «Найти» и «Новый» используют
+стандартные сочетания Qt. [Подробности и результаты](docs/lab17.md).
