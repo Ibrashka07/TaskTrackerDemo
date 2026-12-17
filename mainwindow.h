@@ -26,7 +26,7 @@ class TaskDownload;
 class QComboBox;
 class QCheckBox;
 class QDateEdit;
-class QProgressBar;
+class QAction;
 class QCloseEvent;
 
 class MainWindow : public QWidget
@@ -67,8 +67,6 @@ private slots:
 
     // НОВОЕ (ЛР9): слоты для работы с импортом в фоне
     void startImportFromFile(); // Выбор файла и запуск
-    void cancelImport();        // Отмена
-    void onImportProgress(int percent); // Обновление ProgressBar
     void onTaskImported(const QString &task); // Добавление в модель
     void onImportFinished(int totalTasks, qint64 elapsedMs); // Завершение
     void onImportError(const QString &message); // Ошибка
@@ -138,13 +136,10 @@ private:
     // ============================================================
     QThread *m_importThread = nullptr;
     QPointer<TaskImporter> m_importer; // QPointer защищает от висячих указателей
-    QProgressBar *m_importProgress = nullptr;
-    QPointer<LogButton> m_importBtn;
-    QPointer<LogButton> m_cancelImportBtn;
+    QAction *m_txtImportAction = nullptr;
     UdpSyncWindow *m_udpWindow = nullptr;
     TaskDownload *m_download = nullptr;
     bool m_importRunning = false;
-    bool m_importCancelRequested = false;
 };
 
 #endif // MAINWINDOW_H

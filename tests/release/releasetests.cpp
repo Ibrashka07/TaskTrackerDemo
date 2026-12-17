@@ -8,6 +8,9 @@
 #include "udpsyncprotocol.h"
 
 #include <QIntValidator>
+#include <QAction>
+#include <QPushButton>
+#include <QProgressBar>
 #include <QComboBox>
 #include <QDir>
 #include <QSettings>
@@ -211,6 +214,14 @@ private slots:
             auto *ring = window.findChild<ProgressWidget *>();
             auto *filter = window.findChild<QComboBox *>(QStringLiteral("taskStatusFilter"));
             QVERIFY(table && ring && filter);
+            auto *txtImport = window.findChild<QAction *>(QStringLiteral("importTxtAction"));
+            QVERIFY(txtImport && txtImport->isEnabled());
+            QCOMPARE(txtImport->text(), QStringLiteral("Импорт TXT…"));
+            QVERIFY(window.findChildren<QProgressBar *>().isEmpty());
+            for (const auto *button : window.findChildren<QPushButton *>()) {
+                QVERIFY(!button->text().startsWith(QStringLiteral("Импорт из файла")));
+                QVERIFY(button->text() != QStringLiteral("Отмена импорта"));
+            }
             auto *model = table->model();
             QCOMPARE(model->rowCount(), 4);
             QVERIFY(ring->accessibleName().contains(QStringLiteral("1 из 4")));

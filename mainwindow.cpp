@@ -10,6 +10,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QMenu>
+#include <QAction>
 #include <QHeaderView>
 #include <QSqlError>
 #include <QSqlRecord>
@@ -37,7 +38,6 @@
 #include <QComboBox>
 // НОВОЕ (ЛР9): Для потока и файлов
 #include <QThread>
-#include <QProgressBar>
 #include <QFileDialog>
 #include <QCloseEvent>
 #include <QDialogButtonBox>
@@ -143,7 +143,7 @@ MainWindow::MainWindow(QWidget *parent)
     : QWidget(parent), m_model(nullptr), m_view(nullptr),
     m_progressWidget(nullptr), m_numericFilter(nullptr),
     m_spinner(nullptr), m_notification(nullptr), m_editDialog(nullptr),
-    m_importThread(nullptr), m_importProgress(nullptr)
+    m_importThread(nullptr)
 {
     QString error;
     m_dbReady = m_database.open(error) && m_database.ensureSchema(error);
@@ -162,8 +162,9 @@ MainWindow::MainWindow(QWidget *parent)
         updateProgress();
     } else {
         for (auto *button : {m_addBtn.data(), m_deleteBtn.data(), m_saveBtn.data(),
-                             m_settingsBtn.data(), m_importBtn.data()})
+                             m_settingsBtn.data()})
             button->setEnabled(false);
+        m_txtImportAction->setEnabled(false);
         m_taskNameInput->setEnabled(false);
         m_taskPriorityInput->setEnabled(false);
         m_view->setEnabled(false);
@@ -375,20 +376,6 @@ void MainWindow::setupUi()
 
     m_editDialog = new EditTaskDialog(this);
 
-    // ============ ЛР9: ПАНЕЛЬ ИМПОРТА ============
-    auto *importRow = new QHBoxLayout();
-    m_importBtn       = new LogButton("Импорт из файла...", this);
-    m_cancelImportBtn = new LogButton("Отмена импорта", this);
-    m_cancelImportBtn->setEnabled(false);
-
-    m_importProgress = new QProgressBar(this);
-    m_importProgress->setRange(0, 100);
-    m_importProgress->setValue(0);
-
-    importRow->addWidget(m_importBtn.data());
-    importRow->addWidget(m_cancelImportBtn.data());
-    importRow->addWidget(m_importProgress, 1);
-    m_rootLayout->addLayout(importRow);
     auto *toolsBtn = new QPushButton(tr("Инструменты…"), this);
     m_rootLayout->addWidget(toolsBtn);
     auto *toolsMenu = new QMenu(toolsBtn);
@@ -402,6 +389,9 @@ void MainWindow::setupUi()
     exchangeMenu->addAction(tr("Импорт JSON из файла"), this, [this] { exchangeTasks(true, false); });
     exchangeMenu->addAction(tr("Экспорт XML"), this, [this] { exchangeTasks(false, true); });
     exchangeMenu->addAction(tr("Импорт XML из файла"), this, [this] { exchangeTasks(true, true); });
+    exchangeMenu->addSeparator();
+    m_txtImportAction = exchangeMenu->addAction(tr("Импорт TXT…"), this, &MainWindow::startImportFromFile);
+    m_txtImportAction->setObjectName(QStringLiteral("importTxtAction"));
     exchangeBtn->setMenu(exchangeMenu);
 
     auto *downloadButton = new QPushButton(tr("Добавить задачи по ссылке…"), this);
@@ -466,8 +456,6 @@ void MainWindow::setupUi()
     connect(m_saveBtn.data(), &QPushButton::clicked, this, &MainWindow::onSave);
 
     // НОВОЕ (ЛР9): Кнопки импорта
-    connect(m_importBtn.data(), &QPushButton::clicked, this, &MainWindow::startImportFromFile);
-    connect(m_cancelImportBtn.data(), &QPushButton::clicked, this, &MainWindow::cancelImport);
 
     // ============ ЛР7: ГОРЯЧИЕ КЛАВИШИ ============
     auto *scSave = new QShortcut(QKeySequence::Save, this);
@@ -508,7 +496,6 @@ void MainWindow::setupThread()
     connect(this, &MainWindow::startImport, m_importer.data(), &TaskImporter::importFromFile);
 
     // Обратные сигналы: ЯВНО QueuedConnection, чтобы GUI обновлялся в своем потоке
-    connect(m_importer.data(), &TaskImporter::progressChanged, this, &MainWindow::onImportProgress, Qt::QueuedConnection);
     connect(m_importer.data(), &TaskImporter::taskImported, this, &MainWindow::onTaskImported, Qt::QueuedConnection);
     connect(m_importer.data(), &TaskImporter::finished, this, &MainWindow::onImportFinished, Qt::QueuedConnection);
     connect(m_importer.data(), &TaskImporter::errorOccurred, this, &MainWindow::onImportError, Qt::QueuedConnection);
@@ -557,30 +544,13 @@ void MainWindow::startImportFromFile()
             return;
     }
     m_pendingImport.clear(); // До успешной транзакции оставляем прежние задачи.
-    m_importCancelRequested = false;
     m_view->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    m_importProgress->setValue(0);
     m_importRunning = true;
-    m_importBtn->setEnabled(false);
-    m_cancelImportBtn->setEnabled(true);
+    m_txtImportAction->setEnabled(false);
     setStatus("Импорт запущен...");
 
     logUserAction(tr("Запущен импорт TXT"));
     emit startImport(path); // Отправляем сигнал в поток
-}
-
-void MainWindow::cancelImport()
-{
-    if (m_importer && m_importRunning) {
-        m_importCancelRequested = true;
-        m_importer->cancel(); // Потокобезопасный вызов
-        setStatus("Запрошена отмена...");
-    }
-}
-
-void MainWindow::onImportProgress(int percent)
-{
-    m_importProgress->setValue(percent);
 }
 
 void MainWindow::onTaskImported(const QString &task)
@@ -591,13 +561,8 @@ void MainWindow::onTaskImported(const QString &task)
 void MainWindow::onImportFinished(int totalTasks, qint64 elapsedMs)
 {
     m_importRunning = false;
-    m_importBtn->setEnabled(true);
-    m_cancelImportBtn->setEnabled(false);
+    m_txtImportAction->setEnabled(true);
     m_view->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
-    if (m_importCancelRequested) {
-        onImportCancelled();
-        return;
-    }
     QString error;
     const auto tasks = std::exchange(m_pendingImport, {});
     if (tasks.size() != totalTasks || tasks.isEmpty()) {
@@ -623,8 +588,7 @@ void MainWindow::onImportError(const QString &message)
     m_view->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
     m_pendingImport.clear();
     m_importRunning = false;
-    m_importBtn->setEnabled(true);
-    m_cancelImportBtn->setEnabled(false);
+    m_txtImportAction->setEnabled(true);
 
     qWarning().noquote() << "[IMPORT]" << message;
     setStatus("Ошибка: " + message);
@@ -636,8 +600,7 @@ void MainWindow::onImportCancelled()
     m_view->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
     m_pendingImport.clear();
     m_importRunning = false;
-    m_importBtn->setEnabled(true);
-    m_cancelImportBtn->setEnabled(false);
+    m_txtImportAction->setEnabled(true);
 
     setStatus("Импорт отменен пользователем.");
     m_notification->showAnimated("Импорт отменен");
