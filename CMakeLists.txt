@@ -22,7 +22,6 @@ qt_add_executable(TaskTrackerDemo
     edittaskdialog.cpp edittaskdialog.h
     taskimporter.cpp taskimporter.h
     taskstorage.cpp taskstorage.h
-    filemanager.cpp filemanager.h
     taskdatabase.cpp taskdatabase.h
     udpsync.cpp udpsync.h
     udpsyncprotocol.cpp udpsyncprotocol.h

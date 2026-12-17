@@ -10,7 +10,6 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QMenu>
-#include "filemanager.h"
 #include <QHeaderView>
 #include <QSqlError>
 #include <QSqlRecord>
@@ -392,15 +391,19 @@ void MainWindow::setupUi()
     auto *exchangeMenu = new QMenu(exchangeBtn);
     exchangeMenu->addAction(tr("Экспорт JSON"), this, [this] { exchangeTasks(false, false); });
     exchangeMenu->addAction(tr("Импорт JSON из файла"), this, [this] { exchangeTasks(true, false); });
-    auto *downloadAction = exchangeMenu->addAction(tr("Добавить задачи из JSON по ссылке…"),
-                                                   this, &MainWindow::startLinkImport);
     exchangeMenu->addAction(tr("Экспорт XML"), this, [this] { exchangeTasks(false, true); });
     exchangeMenu->addAction(tr("Импорт XML из файла"), this, [this] { exchangeTasks(true, true); });
     exchangeBtn->setMenu(exchangeMenu);
 
+    auto *downloadButton = new QPushButton(tr("Добавить задачи по ссылке…"), this);
+    m_rootLayout->addWidget(downloadButton);
+    downloadButton->setEnabled(m_dbReady);
+    downloadButton->setToolTip(tr("Загрузить JSON по HTTPS, проверить список и добавить задачи"));
+    connect(downloadButton, &QPushButton::clicked, this, &MainWindow::startLinkImport);
+
     m_download = new TaskDownload(this);
-    connect(m_download, &TaskDownload::activeChanged, downloadAction, [downloadAction](bool active) {
-        downloadAction->setEnabled(!active);
+    connect(m_download, &TaskDownload::activeChanged, downloadButton, [this, downloadButton](bool active) {
+        downloadButton->setEnabled(m_dbReady && !active);
     });
     connect(m_download, &TaskDownload::received, this, &MainWindow::previewLinkImport);
     connect(m_download, &TaskDownload::failed, this, [this](const QString &error) {
@@ -425,11 +428,6 @@ void MainWindow::setupUi()
         m_udpWindow->show();
         m_udpWindow->raise();
         m_udpWindow->activateWindow();
-    });
-    toolsMenu->addAction(tr("Файловый менеджер…"), this, [this] {
-        logUserAction(tr("Открыт файловый менеджер"));
-        FileManager manager(this);
-        manager.exec();
     });
 
     m_status = new LogLabel("Статус: готово", this);
