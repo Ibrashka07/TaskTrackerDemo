@@ -67,6 +67,7 @@ MainWindow::MainWindow(QWidget *parent)
     QString error;
     m_dbReady = m_database.open(error) && m_database.ensureSchema(error);
     setupUi();
+    Q_ASSERT(m_model && m_view && m_view->model() == m_model);
     if (m_dbReady && !m_model->select()) {
         m_dbReady = false;
         error = m_model->lastError().text();
@@ -92,7 +93,8 @@ MainWindow::~MainWindow()
     m_autoSaveTimer.stop();
     if (m_udpWindow) m_udpWindow->shutdown();
     shutdownThread(); // НОВОЕ (ЛР9): Корректно убиваем поток
-    m_view->setModel(nullptr);
+    Q_ASSERT(m_view && m_model);
+    if (m_view) m_view->setModel(nullptr);
     delete m_model; // Модель должна освободить ссылку до закрытия QSqlDatabase.
     m_model = nullptr;
     qDebug() << "[DESTROY] MainWindow";
@@ -786,6 +788,11 @@ bool MainWindow::saveTasks(bool interactive)
 {
     if (!m_dbReady)
         return false;
+    Q_ASSERT(m_model && m_view && m_view->model() == m_model);
+    if (!m_model || !m_view || m_view->model() != m_model) {
+        qCritical() << "[SQLITE] Модель задач недоступна";
+        return false;
+    }
     if (!m_model->isDirty())
         return true;
     auto db = m_database.connection();

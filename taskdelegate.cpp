@@ -30,6 +30,11 @@ void TaskDelegate::setEditorData(QWidget *editor, const QModelIndex &index) cons
 
 void TaskDelegate::setModelData(QWidget *editor, QAbstractItemModel *model, const QModelIndex &index) const
 {
+    Q_ASSERT(model && index.isValid() && index.model() == model);
+    if (!model || !index.isValid() || index.model() != model) {
+        qCritical() << "[EDITOR] Недействительный индекс или модель";
+        return;
+    }
     // ЗАЩИТА: Сохраняем текст обратно в МОДЕЛЬ.
     if (auto *le = qobject_cast<QLineEdit*>(editor)) {
         model->setData(index, le->text(), Qt::EditRole);
