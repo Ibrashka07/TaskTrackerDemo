@@ -3,6 +3,7 @@
 #include <QIntValidator>
 #include <QLocale>
 #include <QSpinBox>
+#include "platformintegration.h"
 #include "udpsyncwindow.h"
 #include "trackerweather.h"
 #include "taskexchange.h"
@@ -304,6 +305,17 @@ void MainWindow::setupUi()
     exchangeMenu->addAction(tr("Экспорт XML"), this, [this] { exchangeTasks(false, true); });
     exchangeMenu->addAction(tr("Импорт XML"), this, [this] { exchangeTasks(true, true); });
     exchangeBtn->setMenu(exchangeMenu);
+    const auto platform = PlatformIntegration::platformName();
+    auto *platformBtn = new QPushButton(tr("Платформа: %1. Проверить уведомление").arg(platform), this);
+    platformBtn->setObjectName(QStringLiteral("platformNotificationDemo"));
+    platformBtn->setToolTip(tr("Каталог данных: %1\nРазделитель пути этой ОС: %2")
+                            .arg(PlatformIntegration::nativeAppDataPath(), QString(QDir::separator())));
+    m_rootLayout->addWidget(platformBtn);
+    connect(platformBtn, &QPushButton::clicked, this, [this, platform] {
+        const auto text = tr("Проверка уведомления (%1)").arg(platform);
+        setStatus(text);
+        m_notification->showAnimated(text);
+    });
     auto *weatherBtn = new QPushButton(tr("Погода…"), this);
     m_rootLayout->addWidget(weatherBtn);
     connect(weatherBtn, &QPushButton::clicked, this, [this] {
