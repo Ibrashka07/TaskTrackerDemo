@@ -24,3 +24,10 @@
 5. Для защиты сохрани отдельные реальные снимки Windows и Linux в `docs/screenshots/`. Если ОС не была проверена, не отмечай её как проверенную.
 
 См. [проверка трея](https://doc.qt.io/qt-6/qsystemtrayicon.html), [макросы платформ](https://doc.qt.io/qt-6/qtsystemdetection.html), [клавиатурные сочетания](https://doc.qt.io/qt-6/qkeysequence.html) и [системные каталоги](https://doc.qt.io/qt-6/qstandardpaths.html).
+
+## Подтверждённая проверка
+Debian 13 x86-64, Qt 6.8.3, CMake Release. Автоматический сценарий с
+временной SQLite-базой открыл реальное главное окно в offscreen, нажал
+кнопку проверки уведомления, проверил системный путь, видимый результат
+и сохранение через штатный Ctrl+S. Скриншот: [Linux, offscreen](screenshots/linux-offscreen.png).
+Проверка UDP не входит в этот сценарий; облачная среда ограничивает сокеты.
