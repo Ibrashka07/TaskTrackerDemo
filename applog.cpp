@@ -33,8 +33,8 @@ void capture(QtMsgType type, const QMessageLogContext &context, const QString &m
         return;
     inside = true;
     QString line = message;
-    line.replace(QLatin1Char('\\r'), QStringLiteral("\\r"));
-    line.replace(QLatin1Char('\\n'), QStringLiteral("\\n"));
+    line.replace(QLatin1Char('\r'), QStringLiteral("\\r"));
+    line.replace(QLatin1Char('\n'), QStringLiteral("\\n"));
     const auto bytes = QStringLiteral("%1 [%2] %3\n")
         .arg(QDateTime::currentDateTime().toString(Qt::ISODateWithMs),
              QString::fromLatin1(level(type)), line).toUtf8();

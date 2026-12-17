@@ -7,7 +7,7 @@ namespace InputValidation {
 inline void line(QLineEdit *edit, int limit) {
     edit->setMaxLength(limit);
     edit->setValidator(new QRegularExpressionValidator(
-        QRegularExpression(QStringLiteral("[^\\\\p{Cc}]*")), edit));
+        QRegularExpression(QStringLiteral("[^\\p{Cc}]*")), edit));
 }
 inline bool required(const QLineEdit *edit) {
     return edit->hasAcceptableInput() && !edit->text().trimmed().isEmpty();

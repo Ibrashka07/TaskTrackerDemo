@@ -5,7 +5,6 @@
 
 int main(int argc, char *argv[])
 {
-    QApplication a(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("University"));
     QCoreApplication::setApplicationName(QStringLiteral("TaskTrackerDemo"));
     const auto logFile = AppLog::install();
@@ -13,6 +12,7 @@ int main(int argc, char *argv[])
         qCritical() << "Не удалось открыть журнал приложения";
     else
         qDebug() << "[APP] Запуск TaskTrackerDemo";
+    QApplication a(argc, argv);
     a.setStyle("Fusion");
     MainWindow w;
     w.show();
