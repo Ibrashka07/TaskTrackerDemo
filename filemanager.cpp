@@ -2,6 +2,8 @@
 #include "taskstorage.h"
 #include "taskdatabase.h"
 #include <QInputDialog>
+#include "inputvalidation.h"
+#include <QDebug>
 #include <QMenu>
 #include <QStorageInfo>
 
@@ -122,6 +124,7 @@ void FileManager::preview()
 
 void FileManager::warn(const QString &message)
 {
+    qWarning().noquote() << "[FILES]" << message;
     QMessageBox::warning(this, tr("Ошибка файловой операции"), message);
 }
 
@@ -208,6 +211,8 @@ void FileManager::copyFile(const QString &path)
     QFile file(path);
     if (!file.copy(target))
         warn(tr("Копирование не удалось: %1").arg(file.errorString()));
+    else
+        qDebug() << "[FILES] Файл скопирован";
 }
 
 void FileManager::renameEntry(const QString &path)
@@ -218,10 +223,17 @@ void FileManager::renameEntry(const QString &path)
         warn(tr("Объект не найден, защищён или нет прав на изменение каталога."));
         return;
     }
-    bool ok = false;
-    const auto name = QInputDialog::getText(this, tr("Переименование"), tr("Новое имя:"),
-                                           QLineEdit::Normal, info.fileName(), &ok).trimmed();
-    if (!ok || name == info.fileName())
+    QInputDialog rename(this);
+    rename.setWindowTitle(tr("Переименование"));
+    rename.setLabelText(tr("Новое имя:"));
+    rename.setInputMode(QInputDialog::TextInput);
+    rename.setTextValue(info.fileName());
+    if (auto *edit = rename.findChild<QLineEdit *>())
+        InputValidation::line(edit, 255);
+    if (rename.exec() != QDialog::Accepted)
+        return;
+    const auto name = rename.textValue().trimmed();
+    if (name == info.fileName())
         return;
     if (name.isEmpty() || name == "." || name == ".." ||
         name.contains('/') || name.contains('\\') || name.contains(':')) {
@@ -236,6 +248,8 @@ void FileManager::renameEntry(const QString &path)
     }
     if (!dir.rename(info.fileName(), name))
         warn(tr("Переименование не удалось. Проверьте права и имя."));
+    else
+        qDebug() << "[FILES] Объект переименован";
 }
 
 void FileManager::removeEntry(const QString &path)
@@ -253,10 +267,14 @@ void FileManager::removeEntry(const QString &path)
     if (info.isDir()) {
         if (!QDir(info.absolutePath()).rmdir(info.fileName()))
             warn(tr("Не удалось удалить каталог. Удалять можно только пустые каталоги."));
+        else
+            qDebug() << "[FILES] Каталог удалён";
     } else {
         QFile file(path);
         if (!file.remove())
             warn(tr("Не удалось удалить файл: %1").arg(file.errorString()));
+        else
+            qDebug() << "[FILES] Файл удалён";
     }
     showMetadata();
 }
