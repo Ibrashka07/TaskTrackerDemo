@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=TaskTrackerDemo
+Comment=Desktop task tracker
+Exec=TaskTrackerDemo
+Icon=TaskTrackerDemo
+Terminal=false
+Categories=Office;
