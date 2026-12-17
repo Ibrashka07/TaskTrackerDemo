@@ -31,10 +31,24 @@
 
 ## Сборка и запуск
 
-```bash
-qmake TaskTrackerDemo.pro
-make
-./TaskTrackerDemo
+Основной файл проекта в Qt Creator: `CMakeLists.txt`. Выберите комплект
+Desktop Qt 6 для текущей системы, настройте проект и выберите **Release**
+в разделе «Проекты → Сборка». Затем нажмите «Собрать» и «Запустить».
+Инструкции ниже для ЛР №10–13 описывают исторические шаги; сейчас
+открывайте `CMakeLists.txt`, а не прежний `.pro`.
+
+Из терминала с CMake 3.21+, Ninja и Qt 6 для выбранного компилятора:
+
+```sh
+cmake --preset release -DCMAKE_PREFIX_PATH=<каталог-Qt-для-этого-комплекта>
+cmake --build --preset release
+```
+
+Исполняемый файл находится в `build/cmake-release/`: на Windows
+`TaskTrackerDemo.exe`, на Linux и macOS `TaskTrackerDemo`.
+Для генератора Visual Studio или другого многоконфигурационного генератора
+вместо preset настройте отдельный каталог сборки и выполните
+`cmake --build <каталог-сборки> --config Release`.
 
 ## ЛР №10 · Хранение данных и файловый менеджер (КТ-4.1)
 

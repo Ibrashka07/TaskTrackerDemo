@@ -40,3 +40,10 @@ if(MSVC)
     target_compile_options(TaskTrackerDemo PRIVATE /utf-8)
 endif()
 set_target_properties(TaskTrackerDemo PROPERTIES WIN32_EXECUTABLE TRUE)
+
+# A deploy tool adds shared libraries and plugins to this staged executable.
+if(WIN32)
+    install(TARGETS TaskTrackerDemo RUNTIME DESTINATION .)
+else()
+    install(TARGETS TaskTrackerDemo RUNTIME DESTINATION bin)
+endif()

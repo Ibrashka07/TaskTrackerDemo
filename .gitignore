@@ -20,3 +20,5 @@ qrc_*.cpp
 /udp-chat*.log
 
 /weather-cache/
+
+/dist/
