@@ -5,6 +5,7 @@
 - [Руководство пользователя](docs/user-guide.md)
 - [Руководство разработчика](docs/developer-guide.md)
 - [Архитектура](docs/architecture.md)
+- [Сценарий защиты](docs/defense.md)
 - [История версий](CHANGELOG.md)
 - [Скриншоты по платформам](docs/screenshots/README.md)
 

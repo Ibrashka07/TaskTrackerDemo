@@ -1,0 +1,30 @@
+{
+  "format": "TaskTrackerDemo",
+  "version": 2,
+  "tasks": [
+    {
+      "id": "1",
+      "title": "Проверить сборку",
+      "priority": 2,
+      "legacy": 0,
+      "completed": true,
+      "due_date": null
+    },
+    {
+      "id": "2",
+      "title": "Подготовить демонстрацию",
+      "priority": 4,
+      "legacy": 0,
+      "completed": false,
+      "due_date": "2026-12-25"
+    },
+    {
+      "id": "3",
+      "title": "Прочитать руководство",
+      "priority": 1,
+      "legacy": 0,
+      "completed": false,
+      "due_date": null
+    }
+  ]
+}
