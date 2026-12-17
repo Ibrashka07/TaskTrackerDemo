@@ -52,3 +52,6 @@ HEADERS += trackerweather.h
 
 SOURCES += taskexchange.cpp
 HEADERS += taskexchange.h
+
+SOURCES += applog.cpp
+HEADERS += applog.h
