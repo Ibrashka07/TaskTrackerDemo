@@ -4,6 +4,13 @@
 #include <QEasingCurve>
 #include <QGraphicsOpacityEffect>
 #include <QLabel>
+#include <QMenu>
+#include <QStyle>
+#include <QSystemTrayIcon>
+#include <QTextStream>
+#include <QtSystemDetection>
+
+#include <cstdio>
 #include <QPaintEvent>
 #include <QPainter>
 #include <QPauseAnimation>
@@ -35,7 +42,62 @@ NotificationWidget::NotificationWidget(QWidget *parent)
         qDebug() << "[NOTIFY] группа завершена, уведомление скрыто";
     });
 
+    createTrayIfAvailable();
     qDebug() << "[CREATE] NotificationWidget";
+}
+
+void NotificationWidget::createTrayIfAvailable()
+{
+#if defined(Q_OS_WIN)
+    if (m_tray || !QSystemTrayIcon::isSystemTrayAvailable())
+        return;
+
+    const auto icon = style()->standardIcon(QStyle::SP_ComputerIcon);
+    if (icon.isNull())
+        return;
+
+    m_tray = new QSystemTrayIcon(icon, this);
+    m_tray->setToolTip(tr("Трекер задач"));
+    auto *menu = new QMenu(this);
+    auto *showWindow = menu->addAction(tr("Показать трекер"));
+    auto *closeWindow = menu->addAction(tr("Закрыть трекер"));
+    auto *topLevel = window();
+    const auto reveal = [topLevel] {
+        if (topLevel->isMinimized())
+            topLevel->showNormal();
+        else
+            topLevel->show();
+        topLevel->raise();
+        topLevel->activateWindow();
+    };
+    connect(showWindow, &QAction::triggered, this, reveal);
+    // close() запускает обычную проверку несохранённых изменений MainWindow.
+    connect(closeWindow, &QAction::triggered, this, [topLevel] { topLevel->close(); });
+    connect(m_tray, &QSystemTrayIcon::activated, this, [reveal](QSystemTrayIcon::ActivationReason reason) {
+        if (reason == QSystemTrayIcon::DoubleClick)
+            reveal();
+    });
+    m_tray->setContextMenu(menu);
+    m_tray->show();
+#endif
+}
+
+void NotificationWidget::showPlatformNotification(const QString &text)
+{
+    // Окно показывает сообщение всегда: ОС или её настройки могут скрыть баннер.
+    showAnimated(text);
+#if defined(Q_OS_WIN)
+    createTrayIfAvailable();
+    if (m_tray && QSystemTrayIcon::isSystemTrayAvailable() && QSystemTrayIcon::supportsMessages()) {
+        m_tray->showMessage(tr("Трекер задач"), text, QSystemTrayIcon::Information);
+        return;
+    }
+    qInfo() << "[PLATFORM] Уведомление доступно только в окне приложения";
+#elif defined(Q_OS_LINUX)
+    // Прямой вывод нужен для демонстрации даже с файловым обработчиком сообщений Qt.
+    QTextStream errorStream(stderr);
+    errorStream << "[TaskTracker/Linux] " << text << Qt::endl;
+#endif
 }
 
 void NotificationWidget::showAnimated(const QString &text,

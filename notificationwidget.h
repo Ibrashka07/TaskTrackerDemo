@@ -6,6 +6,7 @@
 class QLabel;
 class QGraphicsOpacityEffect;
 class QSequentialAnimationGroup;
+class QSystemTrayIcon;
 
 // НОВОЕ (ЛР8): Всплывающее уведомление в стиле «Трекера задач»
 // (например, «Данные сохранены»). Выезжает сбоку (geometry) -> пауза ->
@@ -21,10 +22,15 @@ public:
     void showAnimated(const QString &text,
                       int slideMs = 400, int holdMs = 1500, int fadeMs = 350);
 
+    // Только для общих сообщений без названий задач и других данных пользователя.
+    void showPlatformNotification(const QString &text);
+
 protected:
     void paintEvent(QPaintEvent *event) override;   // скруглённая плашка
 
 private:
+    void createTrayIfAvailable();
+    QSystemTrayIcon *m_tray = nullptr;
     QLabel *m_label = nullptr;
     QGraphicsOpacityEffect *m_opacity = nullptr;
     // НОВОЕ (ЛР8): QSequentialAnimationGroup — slide -> pause -> fade.

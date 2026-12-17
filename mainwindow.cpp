@@ -314,7 +314,8 @@ void MainWindow::setupUi()
     connect(platformBtn, &QPushButton::clicked, this, [this, platform] {
         const auto text = tr("Проверка уведомления (%1)").arg(platform);
         setStatus(text);
-        m_notification->showAnimated(text);
+        logUserAction(text);
+        m_notification->showPlatformNotification(text);
     });
     auto *weatherBtn = new QPushButton(tr("Погода…"), this);
     m_rootLayout->addWidget(weatherBtn);
@@ -728,7 +729,7 @@ void MainWindow::finishSaveAnimation()
     m_spinner->fadeOut(200);
     setStatus("Данные сохранены (Ctrl+S)");
     logUserAction("Сохранение завершено");
-    m_notification->showAnimated("Данные сохранены (Ctrl+S)");
+    m_notification->showPlatformNotification(tr("Данные сохранены (Ctrl+S)"));
 }
 
 // ============================================================
