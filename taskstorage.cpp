@@ -6,29 +6,10 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QSaveFile>
 #include <QStandardPaths>
 
 namespace {
 constexpr int formatVersion = 1;
-}
-
-bool TaskStorage::save(const QString &path, const QStringList &tasks, QString &error)
-{
-    error.clear();
-    if (path.isEmpty() || !QDir().mkpath(QFileInfo(path).absolutePath())) {
-        error = QStringLiteral("Не удалось создать каталог данных приложения: %1").arg(path);
-        return false;
-    }
-    const QJsonObject root{{"formatVersion", formatVersion},
-                           {"tasks", QJsonArray::fromStringList(tasks)}};
-    const auto bytes = QJsonDocument(root).toJson(QJsonDocument::Indented);
-    QSaveFile file(path);
-    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit()) {
-        error = QStringLiteral("Не удалось сохранить %1:\n%2").arg(path, file.errorString());
-        return false;
-    }
-    return true;
 }
 
 bool TaskStorage::load(const QString &path, QStringList &tasks, QString &error)

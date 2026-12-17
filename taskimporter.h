@@ -2,7 +2,6 @@
 #define TASKIMPORTER_H
 
 #include <QObject>
-#include <QStringList>
 #include <QMutex>
 
 // НОВОЕ (ЛР9): Рабочий объект для фонового импорта задач из файла.
@@ -17,10 +16,9 @@ public:
     explicit TaskImporter(QObject *parent = nullptr);
 
     // Потокобезопасные методы (вызываются из GUI-потока напрямую).
-    // ЗАЩИТА (ЛР9): меняют/читают данные только под мьютексом и не трогают GUI,
+    // Меняет флаг под мьютексом и не трогает GUI,
     // поэтому легально вызывать их из главного потока, пока воркер работает.
     void cancel();
-    QStringList currentTasks() const;
 
 public slots:
     // НОВОЕ (ЛР9): Слот, который выполняется в РАБОЧЕМ потоке.
@@ -36,8 +34,7 @@ signals:
     void cancelled();
 
 private:
-    mutable QMutex m_mutex;           // НОВОЕ (ЛР9): защищает m_tasks и m_cancelRequested
-    QStringList m_tasks;              // Накопленные задачи
+    QMutex m_mutex;                   // Защищает флаг отмены
     bool m_cancelRequested = false;   // Флаг отмены
 };
 

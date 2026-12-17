@@ -22,12 +22,6 @@ void TaskImporter::cancel()
     qDebug() << "[WORKER] флаг отмены установлен из потока" << QThread::currentThread();
 }
 
-QStringList TaskImporter::currentTasks() const
-{
-    QMutexLocker locker(&m_mutex);
-    return m_tasks;
-}
-
 void TaskImporter::importFromFile(const QString &path)
 {
     // ЗАЩИТА (ЛР9): доказываем, что код работает не в главном потоке.
@@ -36,7 +30,6 @@ void TaskImporter::importFromFile(const QString &path)
 
     {
         QMutexLocker locker(&m_mutex);
-        m_tasks.clear();
         m_cancelRequested = false;
     }
 
@@ -90,8 +83,6 @@ void TaskImporter::importFromFile(const QString &path)
                 emit cancelled();
                 return;
             }
-            // Периодически сохраняем задачи, чтобы GUI мог сделать снимок
-            m_tasks.append(line);
         }
 
         ++totalTasks;
@@ -109,12 +100,6 @@ void TaskImporter::importFromFile(const QString &path)
     if (file.error() != QFileDevice::NoError || in.status() != QTextStream::Ok) {
         emit errorOccurred(QStringLiteral("Ошибка чтения файла: %1").arg(file.errorString()));
         return;
-    }
-
-    // Финальная синхронизация: сохраняем всё, что осталось
-    {
-        QMutexLocker locker(&m_mutex);
-        m_tasks.append(in.readAll().trimmed());
     }
 
     qDebug() << "[WORKER] готово: задач" << totalTasks << ", мс" << timer.elapsed();
