@@ -385,6 +385,15 @@ void MainWindow::setupUi()
     scFind->setContext(Qt::ApplicationShortcut);
     connect(scFind, &QShortcut::activated, this, &MainWindow::onFind);
 
+    m_saveBtn->setToolTip(tr("Сохранить задачи (%1)")
+                          .arg(scSave->key().toString(QKeySequence::NativeText)));
+    m_searchInput->setToolTip(tr("Перейти к поиску (%1)")
+                              .arg(scFind->key().toString(QKeySequence::NativeText)));
+    m_settingsBtn->setToolTip(tr("Очистить список после подтверждения (%1)")
+                              .arg(scNew->key().toString(QKeySequence::NativeText)));
+    m_view->setToolTip(tr("Открыть окно правки выделенной задачи (%1)")
+                       .arg(scEdit->key().toString(QKeySequence::NativeText)));
+
     m_trackedFields = { m_taskNameInput.data(), m_view, m_addBtn.data(), m_deleteBtn.data() };
     updateProgress();
 }
@@ -727,17 +736,20 @@ void MainWindow::finishSaveAnimation()
 {
     m_spinner->stopSpin();
     m_spinner->fadeOut(200);
-    setStatus("Данные сохранены (Ctrl+S)");
+    const auto key = QKeySequence(QKeySequence::Save).toString(QKeySequence::NativeText);
+    const auto message = tr("Данные сохранены (%1)").arg(key);
+    setStatus(message);
     logUserAction("Сохранение завершено");
-    m_notification->showPlatformNotification(tr("Данные сохранены (Ctrl+S)"));
+    m_notification->showPlatformNotification(message);
 }
 
 // ============================================================
 // ЛР7: горячие клавиши
 // ============================================================
 void MainWindow::onNew() {
-    setStatus("Новая сессия (Ctrl+N)");
-    logUserAction("Глобальная клавиша Ctrl+N");
+    const auto key = QKeySequence(QKeySequence::New).toString(QKeySequence::NativeText);
+    setStatus(tr("Новая сессия (%1)").arg(key));
+    logUserAction(tr("Клавиша новой сессии: %1").arg(key));
 }
 
 void MainWindow::onFind()
