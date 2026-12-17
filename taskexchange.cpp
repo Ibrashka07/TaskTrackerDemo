@@ -56,6 +56,22 @@ bool save(const QString &path, const QByteArray &bytes, QString &error)
     return true;
 }
 
+bool encodeTxt(const Records &records, QByteArray &out, QString &error)
+{
+    QByteArray bytes;
+    for (const auto &record : records) {
+        const auto title = record.title.trimmed();
+        if (title.isEmpty() || title.contains(QLatin1Char('\r')) || title.contains(QLatin1Char('\n')))
+            return fail(error, QStringLiteral("Название нельзя записать одной строкой. Используйте экспорт JSON или XML."));
+        bytes.append(title.toUtf8());
+        bytes.append('\n');
+        if (bytes.size() > maxBytes)
+            return fail(error, QStringLiteral("Документ превышает 16 МБ."));
+    }
+    out = std::move(bytes);
+    return true;
+}
+
 QByteArray encode(const Records &records, Format format)
 {
     if (format == Format::Xml) {

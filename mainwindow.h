@@ -27,6 +27,7 @@ class QComboBox;
 class QCheckBox;
 class QDateEdit;
 class QAction;
+namespace TaskExchange { enum class Format; }
 class QCloseEvent;
 
 class MainWindow : public QWidget
@@ -74,7 +75,7 @@ private slots:
 
 private:
     void setupUi();
-    void exchangeTasks(bool importing, bool xml);
+    void exchangeTasks(bool importing, TaskExchange::Format format);
     void applySearch(const QString &text);
     QPointer<LogLineEdit> m_searchInput;
     QString m_activeSearch;

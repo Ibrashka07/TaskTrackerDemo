@@ -385,11 +385,15 @@ void MainWindow::setupUi()
     m_rootLayout->addWidget(exchangeBtn);
     exchangeBtn->setEnabled(m_dbReady);
     auto *exchangeMenu = new QMenu(exchangeBtn);
-    exchangeMenu->addAction(tr("Экспорт JSON"), this, [this] { exchangeTasks(false, false); });
-    exchangeMenu->addAction(tr("Импорт JSON из файла"), this, [this] { exchangeTasks(true, false); });
-    exchangeMenu->addAction(tr("Экспорт XML"), this, [this] { exchangeTasks(false, true); });
-    exchangeMenu->addAction(tr("Импорт XML из файла"), this, [this] { exchangeTasks(true, true); });
+    exchangeMenu->addAction(tr("Экспорт JSON"), this, [this] { exchangeTasks(false, TaskExchange::Format::Json); });
+    exchangeMenu->addAction(tr("Импорт JSON из файла"), this, [this] { exchangeTasks(true, TaskExchange::Format::Json); });
+    exchangeMenu->addAction(tr("Экспорт XML"), this, [this] { exchangeTasks(false, TaskExchange::Format::Xml); });
+    exchangeMenu->addAction(tr("Импорт XML из файла"), this, [this] { exchangeTasks(true, TaskExchange::Format::Xml); });
     exchangeMenu->addSeparator();
+    auto *txtExport = exchangeMenu->addAction(tr("Экспорт TXT"), this, [this] {
+        exchangeTasks(false, TaskExchange::Format::Txt);
+    });
+    txtExport->setObjectName(QStringLiteral("exportTxtAction"));
     m_txtImportAction = exchangeMenu->addAction(tr("Импорт TXT…"), this, &MainWindow::startImportFromFile);
     m_txtImportAction->setObjectName(QStringLiteral("importTxtAction"));
     exchangeBtn->setMenu(exchangeMenu);
@@ -890,7 +894,7 @@ void MainWindow::setStatus(const QString &text) {
     if (!m_status.isNull()) m_status->setText(text);
 }
 
-void MainWindow::exchangeTasks(bool importing, bool xml)
+void MainWindow::exchangeTasks(bool importing, TaskExchange::Format format)
 {
     using namespace TaskExchange;
     if (!m_dbReady) return;
@@ -903,9 +907,9 @@ void MainWindow::exchangeTasks(bool importing, bool xml)
         QMessageBox::warning(this, tr("Обмен задачами"), tr("Не удалось создать папку экспорта."));
         return;
     }
-    const auto format = xml ? Format::Xml : Format::Json;
-    const auto label = xml ? QStringLiteral("XML") : QStringLiteral("JSON");
-    const auto suffix = xml ? QStringLiteral("xml") : QStringLiteral("json");
+    const auto label = format == Format::Txt ? QStringLiteral("TXT")
+                     : format == Format::Xml ? QStringLiteral("XML") : QStringLiteral("JSON");
+    const auto suffix = label.toLower();
     const auto filter = QStringLiteral("%1 (*.%2)").arg(label, suffix);
     auto path = importing
         ? QFileDialog::getOpenFileName(this, tr("Импорт %1").arg(label), folder, filter)
@@ -922,8 +926,15 @@ void MainWindow::exchangeTasks(bool importing, bool xml)
             QMessageBox::warning(this, tr("Экспорт не выполнен"), error);
             return;
         }
-        const auto data = encode(records, format);
-        if (data.isEmpty() || !save(path, data, error)) {
+        QByteArray data;
+        bool encoded;
+        if (format == Format::Txt) {
+            encoded = encodeTxt(records, data, error);
+        } else {
+            data = encode(records, format);
+            encoded = !data.isEmpty();
+        }
+        if (!encoded || !save(path, data, error)) {
             qWarning().noquote() << "[EXPORT]" << label << "Файл не записан:" << error;
             QMessageBox::warning(this, tr("Экспорт не выполнен"),
                 error.isEmpty() ? tr("Название задачи содержит символ, недопустимый в XML.") : error);

@@ -45,6 +45,29 @@ private slots:
         QTest::newRow("XML") << true;
     }
 
+    void txtExport() {
+        using namespace TaskExchange;
+        QTemporaryDir temporary;
+        QVERIFY(temporary.isValid());
+        QString error;
+        QByteArray bytes;
+        const Records source{{1, QStringLiteral("Первая задача"), 5, 0, true, QDate(2026, 12, 25)},
+                             {2, QStringLiteral("Вторая задача"), 2, 0, false, {}}};
+        QVERIFY2(encodeTxt(source, bytes, error), qPrintable(error));
+        QCOMPARE(bytes, QStringLiteral("Первая задача\nВторая задача\n").toUtf8());
+        const auto path = temporary.filePath(QStringLiteral("tasks.txt"));
+        QVERIFY2(save(path, bytes, error), qPrintable(error));
+        QByteArray fromDisk;
+        QVERIFY2(load(path, fromDisk, error), qPrintable(error));
+        QCOMPARE(fromDisk, bytes);
+        auto invalid = source;
+        invalid.first().title = QStringLiteral("Две\nстроки");
+        QVERIFY(!encodeTxt(invalid, bytes, error));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(encodeTxt({}, bytes, error));
+        QVERIFY(bytes.isEmpty());
+    }
+
     void taskExchange() {
         QFETCH(bool, xml);
         using namespace TaskExchange;
@@ -214,6 +237,9 @@ private slots:
             auto *ring = window.findChild<ProgressWidget *>();
             auto *filter = window.findChild<QComboBox *>(QStringLiteral("taskStatusFilter"));
             QVERIFY(table && ring && filter);
+            auto *txtExport = window.findChild<QAction *>(QStringLiteral("exportTxtAction"));
+            QVERIFY(txtExport && txtExport->isEnabled());
+            QCOMPARE(txtExport->text(), QStringLiteral("Экспорт TXT"));
             auto *txtImport = window.findChild<QAction *>(QStringLiteral("importTxtAction"));
             QVERIFY(txtImport && txtImport->isEnabled());
             QCOMPARE(txtImport->text(), QStringLiteral("Импорт TXT…"));
