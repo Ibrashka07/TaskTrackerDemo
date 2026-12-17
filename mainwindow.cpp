@@ -1,4 +1,8 @@
 #include "mainwindow.h"
+#include "inputvalidation.h"
+#include <QIntValidator>
+#include <QLocale>
+#include <QSpinBox>
 #include "udpsyncwindow.h"
 #include "trackerweather.h"
 #include "taskexchange.h"
@@ -41,6 +45,18 @@
 #include <QProgressBar>
 #include <QFileDialog>
 #include <QCloseEvent>
+
+namespace {
+class PriorityDelegate final : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+    QWidget *createEditor(QWidget *parent, const QStyleOptionViewItem &, const QModelIndex &) const override {
+        auto *editor = new QSpinBox(parent);
+        editor->setRange(1, 5);
+        return editor;
+    }
+};
+}
 
 MainWindow::MainWindow(QWidget *parent)
     : QWidget(parent), m_model(nullptr), m_view(nullptr),
@@ -131,11 +147,17 @@ void MainWindow::setupUi()
     m_addTaskForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
 
     m_taskNameInput = new LogLineEdit(this);
+    InputValidation::line(m_taskNameInput, 1000);
+    m_taskNameInput->setObjectName(QStringLiteral("taskTitle"));
     m_taskNameInput->setPlaceholderText("Название задачи...");
     m_taskNameInput->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     m_addTaskForm->addRow("Название:", m_taskNameInput.data());
 
     m_taskPriorityInput = new LogLineEdit(this);
+    m_taskPriorityInput->setObjectName(QStringLiteral("taskPriority"));
+    auto *priorityValidator = new QIntValidator(1, 5, m_taskPriorityInput);
+    priorityValidator->setLocale(QLocale::c());
+    m_taskPriorityInput->setValidator(priorityValidator);
     m_taskPriorityInput->setPlaceholderText("1-5");
     m_taskPriorityInput->setMinimumWidth(50);
     m_taskPriorityInput->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
@@ -183,6 +205,7 @@ void MainWindow::setupUi()
     m_searchInput = new LogLineEdit(this);
     m_searchInput->setObjectName(QStringLiteral("taskSearch"));
     m_searchInput->setPlaceholderText(tr("Поиск по названию задачи…"));
+    InputValidation::line(m_searchInput, 1000);
     m_searchInput->setClearButtonEnabled(true);
     m_rootLayout->addWidget(m_searchInput);
     connect(m_searchInput.data(), &QLineEdit::textChanged, this, &MainWindow::applySearch);
@@ -199,6 +222,7 @@ void MainWindow::setupUi()
         m_view->horizontalHeader()->setSectionResizeMode(TaskDatabase::Priority, QHeaderView::ResizeToContents);
     }
     m_view->setItemDelegateForColumn(TaskDatabase::Title, new TaskDelegate(m_view));
+    m_view->setItemDelegateForColumn(TaskDatabase::Priority, new PriorityDelegate(m_view));
     m_view->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     m_rootLayout->addWidget(m_view, 1);
 
@@ -510,7 +534,8 @@ void MainWindow::addItem()
 {
     if (!m_dbReady || m_importRunning || !saveTasks(true)) return;
     const QString text = m_taskNameInput->text().trimmed();
-    if (text.isEmpty()) {
+    if (!InputValidation::required(m_taskNameInput)) {
+        qWarning() << "[VALIDATION] Нет корректного названия задачи";
         setStatus("Ошибка: введите название задачи!");
         return;
     }
@@ -518,7 +543,8 @@ void MainWindow::addItem()
     const auto rawPriority = m_taskPriorityInput->text().trimmed();
     bool ok = false;
     const int priority = rawPriority.isEmpty() ? 1 : rawPriority.toInt(&ok);
-    if (!rawPriority.isEmpty() && (!ok || priority < 1 || priority > 5)) {
+    if (!rawPriority.isEmpty() && (!m_taskPriorityInput->hasAcceptableInput() || !ok || priority < 1 || priority > 5)) {
+        qWarning() << "[VALIDATION] Приоритет вне диапазона 1–5";
         setStatus(tr("Приоритет должен быть от 1 до 5"));
         return;
     }

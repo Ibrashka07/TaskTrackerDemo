@@ -1,5 +1,7 @@
 #include "trackerweather.h"
 #include "weatherclient.h"
+#include "inputvalidation.h"
+#include <QDebug>
 #include <QCloseEvent>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -22,7 +24,7 @@ TrackerWeather::TrackerWeather(QWidget *parent)
     auto *cacheButton = new QPushButton(tr("Показать из кэша"), this);
     m_city->setObjectName("weatherCity");
     m_city->setPlaceholderText(tr("Город"));
-    m_city->setMaxLength(100);
+    InputValidation::line(m_city, 100);
     m_city->setText(QSettings().value("weather/lastCity", QStringLiteral("Москва")).toString());
     toolbar->addWidget(m_city, 1);
     toolbar->addWidget(fetchButton);
@@ -69,7 +71,8 @@ void TrackerWeather::setLoading(bool loading) { m_cancel->setEnabled(loading); }
 void TrackerWeather::fetch()
 {
     const auto city = m_city->text().trimmed();
-    if (city.size() < 2) {
+    if (!InputValidation::required(m_city) || city.size() < 2) {
+        qWarning() << "[VALIDATION] Некорректное название города";
         m_status->setText(tr("Введите название города, минимум два символа."));
         return;
     }
@@ -89,6 +92,11 @@ void TrackerWeather::fetch()
 
 void TrackerWeather::showCached()
 {
+    if (!InputValidation::required(m_city) || m_city->text().trimmed().size() < 2) {
+        qWarning() << "[VALIDATION] Некорректный город для кэша";
+        m_status->setText(tr("Введите название города, минимум два символа."));
+        return;
+    }
     m_client->cancel();
     setLoading(false);
     WeatherData data;

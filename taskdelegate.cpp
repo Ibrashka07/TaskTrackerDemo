@@ -1,4 +1,5 @@
 #include "taskdelegate.h"
+#include "inputvalidation.h"
 #include <QDebug>
 #include <QLineEdit>
 #include <QPainter>
@@ -13,7 +14,9 @@ QWidget *TaskDelegate::createEditor(QWidget *parent, const QStyleOptionViewItem 
 {
     // ЗАЩИТА: View сам удалит редактор, когда редактирование закончится.
     qDebug() << "[EDITOR] Открыт QLineEdit для редактирования задачи";
-    return new QLineEdit(parent);
+    auto *editor = new QLineEdit(parent);
+    InputValidation::line(editor, 1000);
+    return editor;
 }
 
 void TaskDelegate::setEditorData(QWidget *editor, const QModelIndex &index) const

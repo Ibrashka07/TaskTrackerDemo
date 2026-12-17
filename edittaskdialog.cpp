@@ -1,4 +1,5 @@
 #include "edittaskdialog.h"
+#include "inputvalidation.h"
 
 #include <QDebug>
 #include <QEasingCurve>
@@ -19,6 +20,7 @@ EditTaskDialog::EditTaskDialog(QWidget *parent)
     lay->addWidget(new QLabel(QStringLiteral("Название задачи:"), this));
 
     m_edit = new QLineEdit(this);
+    InputValidation::line(m_edit, 1000);
     lay->addWidget(m_edit);
 
     auto *btnRow = new QHBoxLayout();
@@ -29,6 +31,9 @@ EditTaskDialog::EditTaskDialog(QWidget *parent)
     btnRow->addWidget(m_okBtn);
     lay->addLayout(btnRow);
 
+    connect(m_edit, &QLineEdit::textChanged, this, [this] {
+        m_okBtn->setEnabled(InputValidation::required(m_edit));
+    });
     // ЗАЩИТА: лямбды с контекстом this — собственные сигналы не нужны.
     connect(m_okBtn, &QPushButton::clicked, this, [this] {
         fadeOutAndClose();   // плавно закрываем и подтверждаем
@@ -46,6 +51,7 @@ EditTaskDialog::EditTaskDialog(QWidget *parent)
 bool EditTaskDialog::editTask(const QString &currentText, QString &outText)
 {
     m_edit->setText(currentText);
+    m_okBtn->setEnabled(InputValidation::required(m_edit));
     m_edit->selectAll();
     showAnimated();
 

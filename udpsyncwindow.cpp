@@ -1,4 +1,5 @@
 #include "udpsyncwindow.h"
+#include "inputvalidation.h"
 #include "udpsyncprotocol.h"
 #include "udpsync.h"
 #include <QCheckBox>
@@ -78,6 +79,7 @@ void UdpSyncWindow::setupUi()
     m_rootLayout->setSpacing(8);
     auto *settingsRow = new QHBoxLayout();
     m_nameEdit = new QLineEdit(this);
+    InputValidation::line(m_nameEdit, 64);
     m_nameEdit->setPlaceholderText(QStringLiteral("Ваше имя"));
     m_nameEdit->setText(QStringLiteral("Пользователь"));
     m_portSpin = new QSpinBox(this);
@@ -119,6 +121,8 @@ void UdpSyncWindow::setupUi()
     m_rootLayout->addWidget(splitter, 1);
     auto *targetRow = new QHBoxLayout();
     m_targetAddress = new QLineEdit(this);
+    m_targetAddress->setMaxLength(128);
+    m_targetAddress->setValidator(new InputValidation::Address(m_targetAddress));
     m_targetAddress->setPlaceholderText(QStringLiteral("IP адресата"));
     m_targetPort = new QSpinBox(this);
     m_targetPort->setRange(1024, 65535);
@@ -133,6 +137,7 @@ void UdpSyncWindow::setupUi()
     m_rootLayout->addLayout(targetRow);
     auto *sendRow = new QHBoxLayout();
     m_messageEdit = new QLineEdit(this);
+    InputValidation::line(m_messageEdit, 4000);
     m_messageEdit->setPlaceholderText(QStringLiteral("Текст сообщения"));
     m_sendBtn = new QPushButton(QStringLiteral("Отправить"), this);
     sendRow->addWidget(m_messageEdit, 1);
@@ -176,7 +181,7 @@ void UdpSyncWindow::setRunningUi(bool running)
 void UdpSyncWindow::startNetwork()
 {
     const QString name = m_nameEdit->text().trimmed();
-    if (name.isEmpty())
+    if (!InputValidation::required(m_nameEdit))
     {
         QMessageBox::warning(this, QStringLiteral("Имя"), QStringLiteral("Укажите имя пользователя"));
         return;
@@ -223,9 +228,14 @@ void UdpSyncWindow::sendText()
         return;
     }
     QHostAddress address;
-    if (!address.setAddress(m_targetAddress->text().trimmed()))
+    if (!m_targetAddress->hasAcceptableInput() || !address.setAddress(m_targetAddress->text().trimmed()))
     {
         QMessageBox::warning(this, QStringLiteral("Адрес"), QStringLiteral("Неверный IP-адрес получателя"));
+        return;
+    }
+    if (!InputValidation::required(m_messageEdit)) {
+        qWarning() << "[VALIDATION] Пустое сообщение UDP";
+        m_status->setText(tr("Введите текст сообщения."));
         return;
     }
     const QString text = m_messageEdit->text();

@@ -55,3 +55,4 @@ HEADERS += taskexchange.h
 
 SOURCES += applog.cpp
 HEADERS += applog.h
+HEADERS += inputvalidation.h
