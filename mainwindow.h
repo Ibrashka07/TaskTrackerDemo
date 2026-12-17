@@ -49,17 +49,8 @@ signals:
     void startImport(const QString &path);
 
 private slots:
-    void moveMovableWidget(); // (ЛР2)
-    void deletePanel();       // (ЛР2)
-    void demoDetaching();     // (ЛР2)
 
-    void onAddTask();         // (ЛР4)
-    void onDeleteTask();
     void onSave();
-    void onSettings();
-    void setCompactMode();
-    void setComfortableMode();
-    void dumpSizePolicies();
 
     // НОВОЕ (ЛР5): CRUD через модель
     void addItem();
@@ -67,7 +58,6 @@ private slots:
     void clearAll();
 
     // НОВОЕ (ЛР7): слоты для горячих клавиш
-    void onNew();
     void onFind();
     void onClearAllShortcut();
 
@@ -101,7 +91,7 @@ private:
     void previewLinkImport(const QByteArray &bytes);
     void setupAutoSave();      // (ЛР3)
     void logUserAction(const QString &action); // (ЛР3)
-    void updateProgress();     // (ЛР6+ЛР8: пульс)
+    void updateProgress();
 
     // НОВОЕ (ЛР9): Настройка и очистка потока
     void setupThread();
@@ -127,15 +117,11 @@ private:
     QPointer<LogButton> m_saveBtn;
     QPointer<LogButton> m_settingsBtn;
 
-    QPointer<LogButton> m_compactBtn;
-    QPointer<LogButton> m_comfortBtn;
-    QPointer<LogButton> m_dumpBtn;
 
     // НОВОЕ (ЛР7): Фильтр для поля "Приоритет"
     NumericFilter *m_numericFilter;
 
     QTimer m_autoSaveTimer; // (ЛР3)
-    QList<QWidget*> m_trackedFields; // (ЛР4)
 
     // ============================================================
     // НОВОЕ (ЛР8): элементы анимаций, привязанные к реальным фичам

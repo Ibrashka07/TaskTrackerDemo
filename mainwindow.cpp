@@ -48,7 +48,6 @@
 #include <QLabel>
 #include <QPlainTextEdit>
 #include <QSettings>
-#include <QToolButton>
 #include <functional>
 
 namespace {
@@ -60,8 +59,10 @@ public:
     Qt::ItemFlags flags(const QModelIndex &index) const override {
         auto flags = QSqlTableModel::flags(index);
         if (index.isValid() && index.column() == TaskDatabase::Completed) {
-            flags &= ~Qt::ItemIsEditable;
+            // QSqlTableModel::setData requires ItemIsEditable even for writes
+            // triggered by the checkbox. The delegate suppresses text editors.
             if (canToggle && canToggle()) flags |= Qt::ItemIsUserCheckable;
+            else flags &= ~Qt::ItemIsEditable;
         }
         return flags;
     }
@@ -109,6 +110,13 @@ public:
     }
 };
 
+class CheckBoxDelegate final : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+    QWidget *createEditor(QWidget *, const QStyleOptionViewItem &, const QModelIndex &) const override {
+        return nullptr;
+    }
+};
 class DueDateDelegate final : public QStyledItemDelegate {
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
@@ -329,6 +337,7 @@ void MainWindow::setupUi()
         m_view->horizontalHeader()->setSectionResizeMode(TaskDatabase::Completed, QHeaderView::ResizeToContents);
         m_view->horizontalHeader()->setSectionResizeMode(TaskDatabase::DueDate, QHeaderView::ResizeToContents);
     }
+    m_view->setItemDelegateForColumn(TaskDatabase::Completed, new CheckBoxDelegate(m_view));
     m_view->setItemDelegateForColumn(TaskDatabase::DueDate, new DueDateDelegate(m_view));
     m_view->setItemDelegateForColumn(TaskDatabase::Title, new TaskDelegate(m_view));
     m_view->setItemDelegateForColumn(TaskDatabase::Priority, new PriorityDelegate(m_view));
@@ -482,7 +491,6 @@ void MainWindow::setupUi()
     m_view->setToolTip(tr("Открыть окно правки выделенной задачи (%1)")
                        .arg(scEdit->key().toString(QKeySequence::NativeText)));
 
-    m_trackedFields = { m_taskNameInput.data(), m_view, m_addBtn.data(), m_deleteBtn.data() };
     updateProgress();
 }
 
@@ -804,12 +812,6 @@ void MainWindow::finishSaveAnimation()
 // ============================================================
 // ЛР7: горячие клавиши
 // ============================================================
-void MainWindow::onNew() {
-    const auto key = QKeySequence(QKeySequence::New).toString(QKeySequence::NativeText);
-    setStatus(tr("Новая сессия (%1)").arg(key));
-    logUserAction(tr("Клавиша новой сессии: %1").arg(key));
-}
-
 void MainWindow::onFind()
 {
     if (m_dbReady) {
@@ -857,33 +859,6 @@ void MainWindow::applySearch(const QString &text)
 void MainWindow::onClearAllShortcut() {
     clearAll();
 }
-
-// ============================================================
-// ЛР3, ЛР4
-// ============================================================
-void MainWindow::setCompactMode() {
-    m_rootLayout->setContentsMargins(4, 4, 4, 4);
-    setStatus("Компактный режим.");
-}
-
-void MainWindow::setComfortableMode() {
-    m_rootLayout->setContentsMargins(16, 16, 16, 16);
-    setStatus("Удобный режим.");
-}
-
-void MainWindow::dumpSizePolicies() {
-    qDebug() << "===== DUMP SIZE POLICIES =====";
-    for (const QWidget *w : std::as_const(m_trackedFields)) {
-        if (!w) continue;
-        qDebug() << w->metaObject()->className()
-                 << " H=" << int(w->sizePolicy().horizontalPolicy())
-                 << " V=" << int(w->sizePolicy().verticalPolicy());
-    }
-}
-
-void MainWindow::onAddTask() {}
-void MainWindow::onDeleteTask() {}
-void MainWindow::onSettings() {}
 
 void MainWindow::databaseError(const QString &context, const QString &error)
 {
@@ -951,10 +926,6 @@ void MainWindow::logUserAction(const QString &action) {
 void MainWindow::setStatus(const QString &text) {
     if (!m_status.isNull()) m_status->setText(text);
 }
-
-void MainWindow::moveMovableWidget() {}
-void MainWindow::deletePanel() {}
-void MainWindow::demoDetaching() {}
 
 void MainWindow::exchangeTasks(bool importing, bool xml)
 {

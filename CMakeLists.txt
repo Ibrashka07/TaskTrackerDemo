@@ -9,8 +9,7 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-qt_add_executable(TaskTrackerDemo
-    main.cpp
+set(tracker_sources
     applog.cpp applog.h inputvalidation.h
     mainwindow.cpp mainwindow.h
     numericfilter.cpp numericfilter.h
@@ -30,12 +29,16 @@ qt_add_executable(TaskTrackerDemo
     taskexchange.cpp taskexchange.h
 )
 
-target_compile_features(TaskTrackerDemo PRIVATE cxx_std_17)
-target_link_libraries(TaskTrackerDemo PRIVATE
+qt_add_library(TaskTrackerCore STATIC ${tracker_sources})
+qt_add_executable(TaskTrackerDemo main.cpp)
+target_compile_features(TaskTrackerCore PUBLIC cxx_std_17)
+target_link_libraries(TaskTrackerDemo PRIVATE TaskTrackerCore)
+target_link_libraries(TaskTrackerCore PUBLIC
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Concurrent Qt6::Sql Qt6::Network
 )
 if(MSVC)
     target_compile_options(TaskTrackerDemo PRIVATE /utf-8)
+    target_compile_options(TaskTrackerCore PRIVATE /utf-8)
 endif()
 set_target_properties(TaskTrackerDemo PROPERTIES WIN32_EXECUTABLE TRUE)
 
@@ -49,21 +52,13 @@ endif()
 include(CTest)
 if(BUILD_TESTING)
     find_package(Qt6 6.2 REQUIRED COMPONENTS Test)
-    qt_add_executable(TaskTrackerTests
-        tests/release/releasetests.cpp
-        inputvalidation.h taskdelegate.cpp taskdelegate.h
-        taskexchange.cpp taskexchange.h
-        udpsyncprotocol.cpp udpsyncprotocol.h
-        taskdatabase.cpp taskdatabase.h taskstorage.cpp taskstorage.h
-        taskdownload.cpp taskdownload.h
-    )
-    target_compile_features(TaskTrackerTests PRIVATE cxx_std_17)
+    qt_add_executable(TaskTrackerTests tests/release/releasetests.cpp)
     target_include_directories(TaskTrackerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-    target_link_libraries(TaskTrackerTests PRIVATE Qt6::Test Qt6::Widgets Qt6::Sql Qt6::Network)
+    target_link_libraries(TaskTrackerTests PRIVATE TaskTrackerCore Qt6::Test)
     if(MSVC)
         target_compile_options(TaskTrackerTests PRIVATE /utf-8)
     endif()
-    foreach(case taskExchange sqliteRollback inputValidation udpProtocol sqliteMigration secureLink)
+    foreach(case taskExchange sqliteRollback inputValidation udpProtocol sqliteMigration secureLink uiRegression)
         add_test(NAME ${case} COMMAND TaskTrackerTests ${case})
         set_tests_properties(${case} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 20)
     endforeach()

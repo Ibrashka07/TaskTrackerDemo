@@ -3,9 +3,16 @@
 #include "taskexchange.h"
 #include "taskdatabase.h"
 #include "taskdownload.h"
+#include "mainwindow.h"
+#include "progresswidget.h"
 #include "udpsyncprotocol.h"
 
 #include <QIntValidator>
+#include <QComboBox>
+#include <QDir>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QUuid>
 #include <QJsonObject>
 #include <QSqlError>
 #include <QSqlQuery>
@@ -168,6 +175,75 @@ private slots:
         line->setText(QStringLiteral("  Новое название  "));
         delegate.setModelData(line, &model, index);
         QCOMPARE(index.data().toString(), QStringLiteral("Новое название"));
+    }
+
+    void uiRegression() {
+        // This CTest process uses its own profile, never the real user's database.
+        QStandardPaths::setTestModeEnabled(true);
+        QCoreApplication::setOrganizationName(QStringLiteral("UniversityTests"));
+        QCoreApplication::setApplicationName(QStringLiteral("TaskTracker-LR18-%1")
+                                               .arg(QUuid::createUuid().toString(QUuid::WithoutBraces)));
+        const auto folder = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
+        struct Cleanup {
+            QDir folder;
+            ~Cleanup() {
+                QSettings().clear();
+                folder.removeRecursively();
+            }
+        } cleanup{folder};
+        {
+            QString error;
+            TaskDatabase db;
+            QVERIFY2(db.open(error) && db.ensureSchema(error) && db.replaceAll({}, error), qPrintable(error));
+            int completed = -1, total = -1;
+            QVERIFY(db.taskProgress(completed, total));
+            QCOMPARE(completed, 0);
+            QCOMPARE(total, 0);
+            QSqlQuery query(db.connection());
+            QVERIFY(query.exec(QStringLiteral("INSERT INTO tasks(title,priority,completed,due_date) VALUES "
+                                       "('Поздний срок',2,0,'2099-12-01'),('Без срока',2,0,NULL),"
+                                       "('Ранний срок',3,0,'2000-01-01'),('Выполненная',4,1,'2099-11-01')")));
+        }
+        {
+            MainWindow window;
+            window.show();
+            auto *table = window.findChild<QTableView *>();
+            auto *ring = window.findChild<ProgressWidget *>();
+            auto *filter = window.findChild<QComboBox *>(QStringLiteral("taskStatusFilter"));
+            QVERIFY(table && ring && filter);
+            auto *model = table->model();
+            QCOMPARE(model->rowCount(), 4);
+            QVERIFY(ring->accessibleName().contains(QStringLiteral("1 из 4")));
+            QCOMPARE(model->data(model->index(0, TaskDatabase::Title)).toString(), QStringLiteral("Ранний срок"));
+            QVERIFY(model->data(model->index(0, TaskDatabase::DueDate)).toString().contains(QStringLiteral("просрочено")));
+            QCOMPARE(model->data(model->index(3, TaskDatabase::Title)).toString(), QStringLiteral("Без срока"));
+            filter->setCurrentIndex(1);
+            QCOMPARE(model->rowCount(), 3);
+            QVERIFY(ring->accessibleName().contains(QStringLiteral("1 из 4")));
+            const auto checked = model->index(0, TaskDatabase::Completed);
+            table->setCurrentIndex(checked);
+            QTest::keyClick(table, Qt::Key_Space);
+            QTRY_COMPARE(model->rowCount(), 2);
+            QVERIFY(ring->accessibleName().contains(QStringLiteral("2 из 4")));
+            filter->setCurrentIndex(2);
+            QCOMPARE(model->rowCount(), 2);
+            QVERIFY(!model->data(model->index(0, TaskDatabase::DueDate)).toString().contains(QStringLiteral("просрочено")));
+            filter->setCurrentIndex(0);
+            auto *title = window.findChild<QLineEdit *>(QStringLiteral("taskTitle"));
+            QVERIFY(title);
+            title->setText(QStringLiteral("Демонстрационная задача"));
+            QTest::keyClick(title, Qt::Key_Return);
+            QTRY_COMPARE(model->rowCount(), 5);
+            QVERIFY(ring->accessibleName().contains(QStringLiteral("2 из 5")));
+            window.close();
+            QVERIFY(!QSettings().value(QStringLiteral("window/geometry")).toByteArray().isEmpty());
+        }
+        {
+            MainWindow window;
+            const auto *ring = window.findChild<ProgressWidget *>();
+            QVERIFY(ring);
+            QVERIFY(ring->accessibleName().contains(QStringLiteral("2 из 5")));
+        }
     }
 
     void udpProtocol() {

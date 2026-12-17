@@ -5,7 +5,6 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
-#include <QFrame>
 
 // 1. Метка (для заголовков и статуса)
 class LogLabel : public QLabel {
@@ -41,21 +40,6 @@ public:
     }
     ~LogButton() override {
         qDebug() << "[DESTROY] LogButton" << text();
-    }
-};
-
-// 4. Панель (наша "Панель задач")
-class LogPanel : public QFrame {
-public:
-    explicit LogPanel(const QString &name, QWidget *parent = nullptr)
-        : QFrame(parent)
-    {
-        setObjectName(name);
-        setFrameShape(QFrame::StyledPanel); // Рамка для красоты
-        qDebug() << "[CREATE] LogPanel" << name;
-    }
-    ~LogPanel() override {
-        qDebug() << "[DESTROY] LogPanel" << objectName();
     }
 };
 
