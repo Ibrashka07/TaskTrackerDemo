@@ -8,7 +8,7 @@
 #include <QFormLayout>     // НОВОЕ (ЛР4): адаптивная форма
 #include <QTableView>       // НОВОЕ (ЛР5): View для списка
 #include <QSqlTableModel>// НОВОЕ (ЛР5): Модель данных
-#include <QEasingCurve>    // НОВОЕ (ЛР8): кривые анимации
+#include "taskexchange.h"
 #include "widgets.h"
 #include "taskdatabase.h"
 #include "numericfilter.h" // НОВОЕ (ЛР7): фильтр для цифр
@@ -22,7 +22,10 @@ class EditTaskDialog;
 class QThread;
 class TaskImporter;
 class UdpSyncWindow;
-class TrackerWeather;
+class TaskDownload;
+class QComboBox;
+class QCheckBox;
+class QDateEdit;
 class QProgressBar;
 class QCloseEvent;
 
@@ -94,10 +97,11 @@ private:
     QStringList m_pendingImport;
     bool m_autoSaveFailed = false;
     void setStatus(const QString &text);
+    void startLinkImport();
+    void previewLinkImport(const QByteArray &bytes);
     void setupAutoSave();      // (ЛР3)
     void logUserAction(const QString &action); // (ЛР3)
     void updateProgress();     // (ЛР6+ЛР8: пульс)
-    QEasingCurve selectedEasing() const;       // (ЛР8)
 
     // НОВОЕ (ЛР9): Настройка и очистка потока
     void setupThread();
@@ -139,8 +143,9 @@ private:
     LoadingSpinner     *m_spinner = nullptr;        // индикатор «сохранения»
     NotificationWidget *m_notification = nullptr;   // «Задача добавлена» и т.п.
     EditTaskDialog     *m_editDialog = nullptr;     // правка задачи с fade
-    QPointer<LogLabel> m_easingLabel;               // подпись комбобокса
-    class QComboBox *m_easingCombo = nullptr;       // выбор кривой
+    QComboBox *m_statusFilter = nullptr;
+    QCheckBox *m_hasDueDate = nullptr;
+    QDateEdit *m_dueDate = nullptr;
 
     // ============================================================
     // НОВОЕ (ЛР9): Многопоточность
@@ -151,7 +156,7 @@ private:
     QPointer<LogButton> m_importBtn;
     QPointer<LogButton> m_cancelImportBtn;
     UdpSyncWindow *m_udpWindow = nullptr;
-    TrackerWeather *m_weatherWindow = nullptr;
+    TaskDownload *m_download = nullptr;
     bool m_importRunning = false;
     bool m_importCancelRequested = false;
 };

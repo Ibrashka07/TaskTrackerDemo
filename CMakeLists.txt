@@ -27,9 +27,7 @@ qt_add_executable(TaskTrackerDemo
     udpsync.cpp udpsync.h
     udpsyncprotocol.cpp udpsyncprotocol.h
     udpsyncwindow.cpp udpsyncwindow.h
-    weatherdata.cpp weatherdata.h
-    weatherclient.cpp weatherclient.h
-    trackerweather.cpp trackerweather.h
+    taskdownload.cpp taskdownload.h
     taskexchange.cpp taskexchange.h
 )
 
@@ -47,4 +45,27 @@ if(WIN32)
     install(TARGETS TaskTrackerDemo RUNTIME DESTINATION .)
 else()
     install(TARGETS TaskTrackerDemo RUNTIME DESTINATION bin)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+    find_package(Qt6 6.2 REQUIRED COMPONENTS Test)
+    qt_add_executable(TaskTrackerTests
+        tests/release/releasetests.cpp
+        inputvalidation.h taskdelegate.cpp taskdelegate.h
+        taskexchange.cpp taskexchange.h
+        udpsyncprotocol.cpp udpsyncprotocol.h
+        taskdatabase.cpp taskdatabase.h taskstorage.cpp taskstorage.h
+        taskdownload.cpp taskdownload.h
+    )
+    target_compile_features(TaskTrackerTests PRIVATE cxx_std_17)
+    target_include_directories(TaskTrackerTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(TaskTrackerTests PRIVATE Qt6::Test Qt6::Widgets Qt6::Sql Qt6::Network)
+    if(MSVC)
+        target_compile_options(TaskTrackerTests PRIVATE /utf-8)
+    endif()
+    foreach(case taskExchange sqliteRollback inputValidation udpProtocol sqliteMigration secureLink)
+        add_test(NAME ${case} COMMAND TaskTrackerTests ${case})
+        set_tests_properties(${case} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 20)
+    endforeach()
 endif()

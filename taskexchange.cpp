@@ -5,6 +5,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
 #include <QSqlError>
@@ -32,12 +33,13 @@ QString directory()
 bool readAll(QSqlDatabase db, Records &out, QString &error)
 {
     QSqlQuery query(db);
-    if (!query.exec(QStringLiteral("SELECT id,title,priority,legacy FROM tasks ORDER BY id")))
+    if (!query.exec(QStringLiteral("SELECT id,title,priority,legacy,completed,due_date FROM tasks ORDER BY id")))
         return fail(error, query.lastError().text());
     Records result;
     while (query.next())
         result.append({query.value(0).toLongLong(), query.value(1).toString(),
-                       query.value(2).toInt(), query.value(3).toInt()});
+                       query.value(2).toInt(), query.value(3).toInt(), query.value(4).toBool(),
+                       QDate::fromString(query.value(5).toString(), Qt::ISODate)});
     if (query.lastError().isValid())
         return fail(error, query.lastError().text());
     out = std::move(result);
@@ -62,12 +64,14 @@ QByteArray encode(const Records &records, Format format)
         writer.setAutoFormatting(true);
         writer.writeStartDocument();
         writer.writeStartElement(QStringLiteral("tasktracker"));
-        writer.writeAttribute(QStringLiteral("version"), QStringLiteral("1"));
+        writer.writeAttribute(QStringLiteral("version"), QStringLiteral("2"));
         for (const auto &r : records) {
             writer.writeStartElement(QStringLiteral("task"));
             writer.writeAttribute(QStringLiteral("id"), QString::number(r.id));
             writer.writeAttribute(QStringLiteral("priority"), QString::number(r.priority));
             writer.writeAttribute(QStringLiteral("legacy"), QString::number(r.legacy));
+            writer.writeAttribute(QStringLiteral("completed"), r.completed ? QStringLiteral("1") : QStringLiteral("0"));
+            if (r.dueDate.isValid()) writer.writeAttribute(QStringLiteral("due_date"), r.dueDate.toString(Qt::ISODate));
             // An explicit numeric reference preserves a carriage return on XML readback.
             const auto parts = r.title.split(QLatin1Char('\r'));
             for (qsizetype i = 0; i < parts.size(); ++i) {
@@ -82,9 +86,11 @@ QByteArray encode(const Records &records, Format format)
     QJsonArray tasks;
     for (const auto &r : records)
         tasks.append(QJsonObject{{"id", QString::number(r.id)}, {"title", r.title},
-                                 {"priority", r.priority}, {"legacy", r.legacy}});
+                                 {"priority", r.priority}, {"legacy", r.legacy}, {"completed", r.completed}, {"due_date", r.dueDate.isValid()
+                                     ? QJsonValue(r.dueDate.toString(Qt::ISODate))
+                                     : QJsonValue(QJsonValue::Null)}});
     return QJsonDocument(QJsonObject{{"format", QStringLiteral("TaskTrackerDemo")},
-                                     {"version", 1}, {"tasks", tasks}}).toJson();
+                                     {"version", 2}, {"tasks", tasks}}).toJson();
 }
 
 bool load(const QString &path, QByteArray &bytes, QString &error)
@@ -127,9 +133,10 @@ bool decode(const QByteArray &bytes, Format format, Records &out, QString &error
             if (reader.readNext() == QXmlStreamReader::DTD)
                 return fail(error, QStringLiteral("Декларация DTD в файле задач не допускается."));
         }
+        const auto version = reader.attributes().value(QLatin1String("version")).toString();
         if (!reader.isStartElement() || reader.name() != QLatin1String("tasktracker")
-            || reader.attributes().value(QLatin1String("version")) != QLatin1String("1"))
-            return fail(error, QStringLiteral("Это не XML-файл задач TaskTrackerDemo версии 1."));
+            || (version != QLatin1String("1") && version != QLatin1String("2")))
+            return fail(error, QStringLiteral("Это не XML-файл задач TaskTrackerDemo версии 1 или 2."));
         while (reader.readNextStartElement()) {
             if (reader.name() != QLatin1String("task"))
                 return fail(error, QStringLiteral("Неожиданный элемент XML: %1.").arg(reader.name().toString()));
@@ -138,11 +145,18 @@ bool decode(const QByteArray &bytes, Format format, Records &out, QString &error
             const auto id = attrs.value(QLatin1String("id")).toLongLong(&idOk);
             const auto priority = attrs.value(QLatin1String("priority")).toInt(&priorityOk);
             const auto legacy = attrs.value(QLatin1String("legacy")).toInt(&legacyOk);
+            const auto done = attrs.value(QLatin1String("completed")).toString();
+            if (version == QLatin1String("2") && done != QLatin1String("0") && done != QLatin1String("1"))
+                return fail(error, QStringLiteral("У задачи отсутствует корректный статус."));
+            const auto dateString = attrs.value(QLatin1String("due_date")).toString();
+            const auto dueDate = QDate::fromString(dateString, Qt::ISODate);
+            if (!dateString.isEmpty() && (!dueDate.isValid() || dueDate.toString(Qt::ISODate) != dateString))
+                return fail(error, QStringLiteral("Неверная дата задачи."));
             const auto title = reader.readElementText();
             if (reader.hasError()) break;
             if (!idOk || !priorityOk || !legacyOk)
                 return fail(error, QStringLiteral("Запись %1: неверные атрибуты.").arg(result.size() + 1));
-            if (!appendRecord(result, ids, {id, title, priority, legacy}, error))
+            if (!appendRecord(result, ids, {id, title, priority, legacy, version == QLatin1String("2") && done == QLatin1String("1"), dueDate}, error))
                 return false;
         }
         if (reader.isCharacters() && !reader.isWhitespace())
@@ -160,20 +174,74 @@ bool decode(const QByteArray &bytes, Format format, Records &out, QString &error
         return fail(error, QStringLiteral("Повреждённый JSON: %1").arg(parsing.errorString()));
     const auto root = doc.object();
     const auto tasks = root.value("tasks");
+    const auto version = root.value("version").toDouble();
     if (root.value("format").toString() != QLatin1String("TaskTrackerDemo")
-        || root.value("version").toDouble() != 1.0 || !tasks.isArray())
-        return fail(error, QStringLiteral("Это не файл задач TaskTrackerDemo версии 1."));
+        || (version != 1.0 && version != 2.0) || !tasks.isArray())
+        return fail(error, QStringLiteral("Это не файл задач TaskTrackerDemo версии 1 или 2."));
     for (const auto &item : tasks.toArray()) {
         const auto obj = item.toObject();
         bool idOk;
         const auto id = obj.value("id").toString().toLongLong(&idOk);
         if (!idOk || !obj.value("title").isString())
             return fail(error, QStringLiteral("Запись %1: отсутствует ID или название.").arg(result.size() + 1));
+        if (version == 2.0 && !obj.value("completed").isBool())
+            return fail(error, QStringLiteral("У задачи отсутствует корректный статус."));
+        const auto dateValue = obj.value("due_date");
+        const auto dateString = dateValue.toString();
+        const auto dueDate = QDate::fromString(dateString, Qt::ISODate);
+        if (!dateValue.isNull() && !dateValue.isUndefined()
+            && (!dateValue.isString() || !dueDate.isValid() || dueDate.toString(Qt::ISODate) != dateString))
+            return fail(error, QStringLiteral("Неверная дата задачи."));
         if (!appendRecord(result, ids, {id, obj.value("title").toString(),
-                           obj.value("priority").toInt(-1), obj.value("legacy").toInt(-1)}, error))
+                           obj.value("priority").toInt(-1), obj.value("legacy").toInt(-1), version == 2.0 && obj.value("completed").toBool(), dueDate}, error))
             return false;
     }
     out = std::move(result);
+    return true;
+}
+
+bool validateNew(const Records &records, QString &error)
+{
+    if (records.isEmpty() || records.size() > 500)
+        return fail(error, QStringLiteral("За один раз можно добавить от 1 до 500 задач."));
+    static const QRegularExpression controls(QStringLiteral("\\p{Cc}"));
+    QSet<QString> titles;
+    for (const auto &record : records) {
+        const auto title = record.title.trimmed();
+        if (title.isEmpty() || title.size() > 1000 || controls.match(title).hasMatch()
+            || record.priority < 1 || record.priority > 5)
+            return fail(error, QStringLiteral("В списке есть неверное название или приоритет задачи."));
+        const auto normalized = title.toCaseFolded();
+        if (titles.contains(normalized))
+            return fail(error, QStringLiteral("В загруженном списке повторяются названия задач."));
+        titles.insert(normalized);
+    }
+    return true;
+}
+
+bool appendNew(QSqlDatabase db, const Records &records, QString &error)
+{
+    if (!validateNew(records, error)) return false;
+    if (!db.transaction()) return fail(error, db.lastError().text());
+    QSqlQuery query(db);
+    const auto rollback = [&] {
+        const auto message = query.lastError().isValid() ? query.lastError().text() : db.lastError().text();
+        query.finish();
+        db.rollback();
+        return fail(error, message);
+    };
+    if (!query.prepare(QStringLiteral(
+            "INSERT INTO tasks(title,priority,completed,due_date) VALUES(?,?,?,?)")))
+        return rollback();
+    for (const auto &record : records) {
+        query.bindValue(0, record.title.trimmed());
+        query.bindValue(1, record.priority);
+        query.bindValue(2, int(record.completed));
+        query.bindValue(3, record.dueDate.isValid() ? QVariant(record.dueDate.toString(Qt::ISODate)) : QVariant());
+        if (!query.exec()) return rollback();
+    }
+    query.finish();
+    if (!db.commit()) return rollback();
     return true;
 }
 
@@ -189,7 +257,7 @@ bool replaceAll(QSqlDatabase db, const Records &records, QString &error)
         return fail(error, problem);
     };
     if (!query.exec(QStringLiteral("DELETE FROM tasks"))
-        || !query.prepare(QStringLiteral("INSERT INTO tasks(id,title,priority,legacy) VALUES(?,?,?,?)")))
+        || !query.prepare(QStringLiteral("INSERT INTO tasks(id,title,priority,legacy,completed,due_date) VALUES(?,?,?,?,?,?)")))
         return rollback();
     // Historical rows can be duplicates. Insert new rows first, then legacy ones,
     // preserving the exact snapshot and leaving the live schema's triggers intact.
@@ -200,6 +268,8 @@ bool replaceAll(QSqlDatabase db, const Records &records, QString &error)
             query.bindValue(1, r.title.isNull() ? QStringLiteral("") : r.title);
             query.bindValue(2, r.priority);
             query.bindValue(3, r.legacy);
+            query.bindValue(4, int(r.completed));
+            query.bindValue(5, r.dueDate.isValid() ? QVariant(r.dueDate.toString(Qt::ISODate)) : QVariant());
             if (!query.exec()) return rollback();
         }
     }

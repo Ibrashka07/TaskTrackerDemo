@@ -2,11 +2,16 @@
 #include "applog.h"
 #include <QDebug>
 #include <QApplication>
+#include <cstring>
 
 int main(int argc, char *argv[])
 {
     QCoreApplication::setOrganizationName(QStringLiteral("University"));
-    QCoreApplication::setApplicationName(QStringLiteral("TaskTrackerDemo"));
+    bool demoProfile = false;
+    for (int i = 1; i < argc; ++i)
+        if (std::strcmp(argv[i], "--demo-profile") == 0) demoProfile = true;
+    QCoreApplication::setApplicationName(demoProfile ? QStringLiteral("TaskTrackerDemo-Lab18-Demo")
+                                                     : QStringLiteral("TaskTrackerDemo"));
     const auto logFile = AppLog::install();
     if (logFile.isEmpty())
         qCritical() << "Не удалось открыть журнал приложения";

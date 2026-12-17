@@ -27,13 +27,13 @@ QString TaskDatabase::path()
     return dir.isEmpty() ? QString() : QDir(dir).filePath(QStringLiteral("tasks.sqlite"));
 }
 
-bool TaskDatabase::open(QString &error)
+bool TaskDatabase::open(QString &error, const QString &filePath)
 {
     if (!QSqlDatabase::isDriverAvailable(QStringLiteral("QSQLITE"))) {
         error = QStringLiteral("Драйвер QSQLITE недоступен.");
         return false;
     }
-    const auto file = path();
+    const auto file = filePath.isEmpty() ? path() : filePath;
     const QFileInfo info(file);
     if (file.isEmpty() || !QDir().mkpath(info.absolutePath())) {
         error = QStringLiteral("Не удалось создать каталог базы: %1").arg(file);
@@ -83,12 +83,25 @@ bool TaskDatabase::ensureSchema(QString &error)
     }
     const int version = query.value(0).toInt();
     query.finish();
+    if (version == 2) {
+        if (query.exec(QStringLiteral("SELECT id,title,priority,legacy,completed,due_date FROM tasks LIMIT 0")))
+            return true;
+        error = query.lastError().text();
+        return false;
+    }
     if (version == 1) {
-        if (!query.exec(QStringLiteral("SELECT id,title,priority,legacy FROM tasks LIMIT 0"))) {
-            error = query.lastError().text();
+        if (!m_db.transaction()) {
+            error = m_db.lastError().text();
             return false;
         }
-        return true;
+        if (query.exec(QStringLiteral("ALTER TABLE tasks ADD COLUMN completed INTEGER NOT NULL "
+                                      "DEFAULT 0 CHECK(typeof(completed)='integer' AND completed IN (0,1))"))
+            && query.exec(QStringLiteral("ALTER TABLE tasks ADD COLUMN due_date TEXT"))
+            && query.exec(QStringLiteral("PRAGMA user_version=2")) && m_db.commit())
+            return true;
+        error = query.lastError().isValid() ? query.lastError().text() : m_db.lastError().text();
+        m_db.rollback();
+        return false;
     }
     if (version != 0 || !m_db.tables().isEmpty()) {
         error = QStringLiteral("Неподдерживаемая версия или неожиданная структура базы: %1").arg(version);
@@ -116,7 +129,8 @@ bool TaskDatabase::ensureSchema(QString &error)
                        "title TEXT NOT NULL, priority INTEGER NOT NULL DEFAULT 1 "
                        "CHECK(typeof(priority)='integer' AND priority BETWEEN 1 AND 5), "
                        "legacy INTEGER NOT NULL DEFAULT 0 CHECK(legacy IN(0,1)), "
-                       "CHECK(legacy=1 OR length(trim(title))>0))"),
+                       "completed INTEGER NOT NULL DEFAULT 0 CHECK(typeof(completed)='integer' AND completed IN(0,1)), "
+                       "due_date TEXT, CHECK(legacy=1 OR length(trim(title))>0))"),
         QStringLiteral("CREATE INDEX idx_tasks_title ON tasks(title COLLATE NOCASE)"),
         QStringLiteral("CREATE TRIGGER tasks_unique_insert BEFORE INSERT ON tasks "
                        "WHEN NEW.legacy=0 AND EXISTS(SELECT 1 FROM tasks WHERE title=NEW.title COLLATE NOCASE) "
@@ -136,7 +150,7 @@ bool TaskDatabase::ensureSchema(QString &error)
         }
     }
     if (!insertTitles(m_db, initial, true, error)
-        || !query.exec(QStringLiteral("PRAGMA user_version=1"))
+        || !query.exec(QStringLiteral("PRAGMA user_version=2"))
         || !m_db.commit()) {
         if (error.isEmpty())
             error = query.lastError().isValid() ? query.lastError().text() : m_db.lastError().text();
@@ -152,6 +166,17 @@ int TaskDatabase::taskCount() const
     QSqlQuery query(m_db);
     return query.exec(QStringLiteral("SELECT COUNT(*) FROM tasks")) && query.next()
         ? query.value(0).toInt() : -1;
+}
+
+bool TaskDatabase::taskProgress(int &completed, int &total) const
+{
+    QSqlQuery query(m_db);
+    if (!query.exec(QStringLiteral("SELECT COALESCE(SUM(completed),0), COUNT(*) FROM tasks"))
+        || !query.next())
+        return false;
+    completed = query.value(0).toInt();
+    total = query.value(1).toInt();
+    return true;
 }
 
 bool TaskDatabase::replaceAll(const QStringList &titles, QString &error)

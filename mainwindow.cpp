@@ -5,7 +5,7 @@
 #include <QSpinBox>
 #include "platformintegration.h"
 #include "udpsyncwindow.h"
-#include "trackerweather.h"
+#include "taskdownload.h"
 #include "taskexchange.h"
 #include <QDir>
 #include <QFileInfo>
@@ -36,19 +36,91 @@
 #include <QApplication>// НОВОЕ (ЛР7)
 // НОВОЕ (ЛР8)
 #include <QComboBox>
-#include <QEasingCurve>
-#include <QParallelAnimationGroup>
-#include <QPauseAnimation>
-#include <QPropertyAnimation>
-#include <QSequentialAnimationGroup>
-#include <QScrollBar>   // НОВОЕ (ЛР8): полный тип QScrollBar для анимации прокрутки
 // НОВОЕ (ЛР9): Для потока и файлов
 #include <QThread>
 #include <QProgressBar>
 #include <QFileDialog>
 #include <QCloseEvent>
+#include <QDialogButtonBox>
+#include <QCheckBox>
+#include <QDateEdit>
+#include <QBrush>
+#include <QInputDialog>
+#include <QLabel>
+#include <QPlainTextEdit>
+#include <QSettings>
+#include <QToolButton>
+#include <functional>
 
 namespace {
+class TaskTableModel final : public QSqlTableModel {
+public:
+    using QSqlTableModel::QSqlTableModel;
+    std::function<bool()> canToggle;
+    std::function<void()> statusChanged;
+    Qt::ItemFlags flags(const QModelIndex &index) const override {
+        auto flags = QSqlTableModel::flags(index);
+        if (index.isValid() && index.column() == TaskDatabase::Completed) {
+            flags &= ~Qt::ItemIsEditable;
+            if (canToggle && canToggle()) flags |= Qt::ItemIsUserCheckable;
+        }
+        return flags;
+    }
+    QString orderByClause() const override {
+        return QStringLiteral("ORDER BY due_date IS NULL, due_date ASC, id ASC");
+    }
+    QVariant data(const QModelIndex &index, int role) const override {
+        if (index.isValid() && index.column() == TaskDatabase::DueDate &&
+            (role == Qt::DisplayRole || role == Qt::ForegroundRole)) {
+            const auto dateText = QSqlTableModel::data(index, Qt::EditRole).toString();
+            const auto date = QDate::fromString(dateText, Qt::ISODate);
+            const auto completed = QSqlTableModel::data(index.siblingAtColumn(TaskDatabase::Completed), Qt::EditRole).toBool();
+            const bool overdue = date.isValid() && date < QDate::currentDate() && !completed;
+            if (role == Qt::ForegroundRole) return overdue ? QVariant(QBrush(QColor("#c23a36"))) : QVariant();
+            if (!date.isValid()) return QStringLiteral("—");
+            const auto localText = QLocale().toString(date, QLocale::ShortFormat);
+            return overdue ? tr("%1 · просрочено").arg(localText) : localText;
+        }
+        if (index.isValid() && index.column() == TaskDatabase::Completed) {
+            if (role == Qt::CheckStateRole)
+                return int(QSqlTableModel::data(index, Qt::EditRole).toBool() ? Qt::Checked : Qt::Unchecked);
+            if (role == Qt::DisplayRole) return {};
+        }
+        return QSqlTableModel::data(index, role);
+    }
+    bool setData(const QModelIndex &index, const QVariant &value, int role) override {
+        if (index.isValid() && index.column() == TaskDatabase::Completed && role == Qt::CheckStateRole) {
+            if (!canToggle || !canToggle()) return false;
+            if (!QSqlTableModel::setData(index, value.toInt() == int(Qt::Checked) ? 1 : 0, Qt::EditRole))
+                return false;
+            if (statusChanged) statusChanged();
+            return true;
+        }
+        if (index.isValid() && index.column() == TaskDatabase::DueDate && role == Qt::EditRole) {
+            const auto text = value.toString().trimmed();
+            const auto date = QDate::fromString(text, Qt::ISODate);
+            if (!text.isEmpty() && (!date.isValid() || date.toString(Qt::ISODate) != text))
+                return false;
+            if (!QSqlTableModel::setData(index, text.isEmpty() ? QVariant() : QVariant(text), Qt::EditRole))
+                return false;
+            if (statusChanged) statusChanged();
+            return true;
+        }
+        return QSqlTableModel::setData(index, value, role);
+    }
+};
+
+class DueDateDelegate final : public QStyledItemDelegate {
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+    QWidget *createEditor(QWidget *parent, const QStyleOptionViewItem &, const QModelIndex &) const override {
+        auto *editor = new QLineEdit(parent);
+        editor->setPlaceholderText(tr("ГГГГ-ММ-ДД или пусто"));
+        editor->setToolTip(tr("Введите дату в формате ГГГГ-ММ-ДД или оставьте поле пустым."));
+        editor->setMaxLength(10);
+        return editor;
+    }
+};
 class PriorityDelegate final : public QStyledItemDelegate {
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
@@ -69,6 +141,7 @@ MainWindow::MainWindow(QWidget *parent)
     QString error;
     m_dbReady = m_database.open(error) && m_database.ensureSchema(error);
     setupUi();
+    restoreGeometry(QSettings().value(QStringLiteral("window/geometry")).toByteArray());
     Q_ASSERT(m_model && m_view && m_view->model() == m_model);
     if (m_dbReady && !m_model->select()) {
         m_dbReady = false;
@@ -79,6 +152,7 @@ MainWindow::MainWindow(QWidget *parent)
         qDebug() << "[TASKS] База открыта, задач:" << m_database.taskCount();
         setupAutoSave();
         setupThread();
+        updateProgress();
     } else {
         for (auto *button : {m_addBtn.data(), m_deleteBtn.data(), m_saveBtn.data(),
                              m_settingsBtn.data(), m_importBtn.data()})
@@ -118,6 +192,7 @@ void MainWindow::closeEvent(QCloseEvent *event)
             return;
         }
     }
+    QSettings().setValue(QStringLiteral("window/geometry"), saveGeometry());
     shutdownThread();
     if (m_udpWindow) m_udpWindow->shutdown();
     QWidget::closeEvent(event);
@@ -136,7 +211,7 @@ void MainWindow::resizeEvent(QResizeEvent *event)
 
 void MainWindow::setupUi()
 {
-    setWindowTitle("Трекер задач — ЛР №14 (JSON / XML)");
+    setWindowTitle(tr("TaskTracker 1.0 — Трекер задач"));
     resize(760, 750);
 
     m_rootLayout = new QVBoxLayout(this);
@@ -180,6 +255,16 @@ void MainWindow::setupUi()
     priorityRow->addWidget(m_taskPriorityInput.data());
     priorityRow->addStretch();
     m_addTaskForm->addRow("Приоритет:", priorityRow);
+    auto *dueRow = new QHBoxLayout();
+    m_hasDueDate = new QCheckBox(tr("Указать срок"), this);
+    m_dueDate = new QDateEdit(QDate::currentDate(), this);
+    m_dueDate->setCalendarPopup(true);
+    m_dueDate->setEnabled(false);
+    connect(m_hasDueDate, &QCheckBox::toggled, m_dueDate, &QDateEdit::setEnabled);
+    dueRow->addWidget(m_hasDueDate);
+    dueRow->addWidget(m_dueDate);
+    dueRow->addStretch();
+    m_addTaskForm->addRow(tr("Срок:"), dueRow);
 
     m_rootLayout->addLayout(m_addTaskForm.data());
 
@@ -187,21 +272,31 @@ void MainWindow::setupUi()
     m_progressWidget = new ProgressWidget(this);
     auto *progressRow = new QHBoxLayout();
     progressRow->addWidget(m_progressWidget);
+    progressRow->addWidget(new QLabel(tr("Выполнено задач"), this));
     progressRow->addStretch();
     m_rootLayout->addLayout(progressRow);
 
     // ============ ЛР5: MODEL-VIEW ============
-    m_model = new QSqlTableModel(this, m_database.connection());
+    auto *tasks = new TaskTableModel(this, m_database.connection());
+    m_model = tasks;
+    tasks->canToggle = [this] { return m_dbReady && !m_importRunning; };
+    tasks->statusChanged = [this] {
+        QTimer::singleShot(0, this, [this] {
+            if (!saveTasks(true)) return;
+            updateProgress();
+            setStatus(tr("Статус задачи обновлён."));
+            logUserAction(tr("Изменён статус задачи"));
+        });
+    };
     if (m_dbReady) {
         m_model->setTable(QStringLiteral("tasks"));
         m_model->setSort(TaskDatabase::Id, Qt::AscendingOrder);
         m_model->setEditStrategy(QSqlTableModel::OnManualSubmit);
         m_model->setHeaderData(TaskDatabase::Title, Qt::Horizontal, tr("Задача"));
         m_model->setHeaderData(TaskDatabase::Priority, Qt::Horizontal, tr("Приоритет"));
+        m_model->setHeaderData(TaskDatabase::Completed, Qt::Horizontal, tr("Готово"));
+        m_model->setHeaderData(TaskDatabase::DueDate, Qt::Horizontal, tr("Срок"));
     }
-    connect(m_model, &QSqlTableModel::rowsInserted, this, &MainWindow::updateProgress);
-    connect(m_model, &QSqlTableModel::rowsRemoved, this, &MainWindow::updateProgress);
-    connect(m_model, &QSqlTableModel::modelReset, this, &MainWindow::updateProgress);
     connect(m_model, &QSqlTableModel::dataChanged, this, [this] {
         if (m_model->isDirty())
             setStatus(tr("Есть несохранённые правки"));
@@ -212,7 +307,14 @@ void MainWindow::setupUi()
     m_searchInput->setPlaceholderText(tr("Поиск по названию задачи…"));
     InputValidation::line(m_searchInput, 1000);
     m_searchInput->setClearButtonEnabled(true);
-    m_rootLayout->addWidget(m_searchInput);
+    m_statusFilter = new QComboBox(this);
+    m_statusFilter->setObjectName(QStringLiteral("taskStatusFilter"));
+    m_statusFilter->addItems({tr("Все задачи"), tr("Активные"), tr("Завершённые")});
+    auto *searchRow = new QHBoxLayout();
+    searchRow->addWidget(m_searchInput, 1);
+    searchRow->addWidget(m_statusFilter);
+    m_rootLayout->addLayout(searchRow);
+    connect(m_statusFilter, &QComboBox::currentIndexChanged, this, [this] { applySearch(m_searchInput->text()); });
     connect(m_searchInput.data(), &QLineEdit::textChanged, this, &MainWindow::applySearch);
 
     m_view = new QTableView(this);
@@ -225,7 +327,10 @@ void MainWindow::setupUi()
         m_view->setColumnHidden(TaskDatabase::Legacy, true);
         m_view->horizontalHeader()->setSectionResizeMode(TaskDatabase::Title, QHeaderView::Stretch);
         m_view->horizontalHeader()->setSectionResizeMode(TaskDatabase::Priority, QHeaderView::ResizeToContents);
+        m_view->horizontalHeader()->setSectionResizeMode(TaskDatabase::Completed, QHeaderView::ResizeToContents);
+        m_view->horizontalHeader()->setSectionResizeMode(TaskDatabase::DueDate, QHeaderView::ResizeToContents);
     }
+    m_view->setItemDelegateForColumn(TaskDatabase::DueDate, new DueDateDelegate(m_view));
     m_view->setItemDelegateForColumn(TaskDatabase::Title, new TaskDelegate(m_view));
     m_view->setItemDelegateForColumn(TaskDatabase::Priority, new PriorityDelegate(m_view));
     m_view->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
@@ -262,22 +367,6 @@ void MainWindow::setupUi()
 
     m_editDialog = new EditTaskDialog(this);
 
-    // Комбобокс выбора кривой
-    m_easingLabel = new LogLabel("Анимация списка:", this);
-    m_easingCombo = new QComboBox(this);
-    m_easingCombo->addItem("Linear",     int(QEasingCurve::Linear));
-    m_easingCombo->addItem("InOutQuad",  int(QEasingCurve::InOutQuad));
-    m_easingCombo->addItem("OutBounce",  int(QEasingCurve::OutBounce));
-    m_easingCombo->addItem("OutElastic", int(QEasingCurve::OutElastic));
-    m_easingCombo->addItem("OutCubic",   int(QEasingCurve::OutCubic));
-
-    auto *easingRow = new QHBoxLayout();
-    easingRow->setContentsMargins(0, 0, 0, 0);
-    easingRow->addWidget(m_easingLabel.data());
-    easingRow->addWidget(m_easingCombo);
-    easingRow->addStretch();
-    m_rootLayout->addLayout(easingRow);
-
     // ============ ЛР9: ПАНЕЛЬ ИМПОРТА ============
     auto *importRow = new QHBoxLayout();
     m_importBtn       = new LogButton("Импорт из файла...", this);
@@ -292,51 +381,52 @@ void MainWindow::setupUi()
     importRow->addWidget(m_cancelImportBtn.data());
     importRow->addWidget(m_importProgress, 1);
     m_rootLayout->addLayout(importRow);
-    auto *filesBtn = new QPushButton(tr("Файловый менеджер…"), this);
-    m_rootLayout->addWidget(filesBtn);
-    auto *chatBtn = new QPushButton(tr("Локальный UDP-чат…"), this);
-    m_rootLayout->addWidget(chatBtn);
+    auto *toolsBtn = new QPushButton(tr("Инструменты…"), this);
+    m_rootLayout->addWidget(toolsBtn);
+    auto *toolsMenu = new QMenu(toolsBtn);
+    toolsBtn->setMenu(toolsMenu);
+
     auto *exchangeBtn = new QPushButton(tr("Обмен задачами…"), this);
     m_rootLayout->addWidget(exchangeBtn);
     exchangeBtn->setEnabled(m_dbReady);
     auto *exchangeMenu = new QMenu(exchangeBtn);
     exchangeMenu->addAction(tr("Экспорт JSON"), this, [this] { exchangeTasks(false, false); });
-    exchangeMenu->addAction(tr("Импорт JSON"), this, [this] { exchangeTasks(true, false); });
+    exchangeMenu->addAction(tr("Импорт JSON из файла"), this, [this] { exchangeTasks(true, false); });
+    auto *downloadAction = exchangeMenu->addAction(tr("Добавить задачи из JSON по ссылке…"),
+                                                   this, &MainWindow::startLinkImport);
     exchangeMenu->addAction(tr("Экспорт XML"), this, [this] { exchangeTasks(false, true); });
-    exchangeMenu->addAction(tr("Импорт XML"), this, [this] { exchangeTasks(true, true); });
+    exchangeMenu->addAction(tr("Импорт XML из файла"), this, [this] { exchangeTasks(true, true); });
     exchangeBtn->setMenu(exchangeMenu);
+
+    m_download = new TaskDownload(this);
+    connect(m_download, &TaskDownload::activeChanged, downloadAction, [downloadAction](bool active) {
+        downloadAction->setEnabled(!active);
+    });
+    connect(m_download, &TaskDownload::received, this, &MainWindow::previewLinkImport);
+    connect(m_download, &TaskDownload::failed, this, [this](const QString &error) {
+        setStatus(tr("Список по ссылке не загружен."));
+        QMessageBox::warning(this, tr("Загрузка задач"), error);
+    });
+
     const auto platform = PlatformIntegration::platformName();
-    auto *platformBtn = new QPushButton(tr("Платформа: %1. Проверить уведомление").arg(platform), this);
-    platformBtn->setObjectName(QStringLiteral("platformNotificationDemo"));
-    platformBtn->setToolTip(tr("Каталог данных: %1\nРазделитель пути этой ОС: %2")
+    toolsBtn->setToolTip(tr("Каталог данных: %1\nРазделитель пути этой ОС: %2")
                             .arg(PlatformIntegration::nativeAppDataPath(), QString(QDir::separator())));
-    m_rootLayout->addWidget(platformBtn);
-    connect(platformBtn, &QPushButton::clicked, this, [this, platform] {
+    toolsMenu->addAction(tr("Платформа: %1. Проверить уведомление").arg(platform), this, [this, platform] {
         const auto text = tr("Проверка уведомления (%1)").arg(platform);
         setStatus(text);
         logUserAction(text);
         m_notification->showPlatformNotification(text);
     });
-    auto *weatherBtn = new QPushButton(tr("Погода…"), this);
-    m_rootLayout->addWidget(weatherBtn);
-    connect(weatherBtn, &QPushButton::clicked, this, [this] {
-        logUserAction(tr("Открыто окно погоды"));
-        if (!m_weatherWindow)
-            m_weatherWindow = new TrackerWeather(this);
-        m_weatherWindow->show();
-        m_weatherWindow->raise();
-        m_weatherWindow->activateWindow();
-    });
     m_udpWindow = new UdpSyncWindow(this);
     m_udpWindow->setObjectName(QStringLiteral("trackerUdpChat"));
-    connect(chatBtn, &QPushButton::clicked, this, [this] {
+    toolsMenu->addAction(tr("Локальный UDP-чат…"), this, [this] {
         logUserAction(tr("Открыт UDP-чат"));
+        m_udpWindow->autoStart();
         m_udpWindow->show();
         m_udpWindow->raise();
         m_udpWindow->activateWindow();
     });
-    QTimer::singleShot(0, m_udpWindow, &UdpSyncWindow::autoStart);
-    connect(filesBtn, &QPushButton::clicked, this, [this] {
+    toolsMenu->addAction(tr("Файловый менеджер…"), this, [this] {
         logUserAction(tr("Открыт файловый менеджер"));
         FileManager manager(this);
         manager.exec();
@@ -552,11 +642,10 @@ void MainWindow::onImportCancelled()
 // ============================================================
 void MainWindow::updateProgress()
 {
-    if (!m_progressWidget || !m_model) return;
-    int total = m_model->rowCount();
-    int completed = (total > 0) ? total - 1 : 0;
-    m_progressWidget->setProgress(completed, total);
-    m_progressWidget->playPulse();
+    if (!m_progressWidget || !m_dbReady) return;
+    int total = 0, completed = 0;
+    if (m_database.taskProgress(completed, total))
+        m_progressWidget->setProgress(completed, total);
 }
 
 // ============================================================
@@ -585,6 +674,9 @@ void MainWindow::addItem()
     record.setValue(TaskDatabase::Title, text);
     record.setValue(TaskDatabase::Priority, priority);
     record.setValue(TaskDatabase::Legacy, 0);
+    record.setValue(TaskDatabase::Completed, 0);
+    if (m_hasDueDate->isChecked())
+        record.setValue(TaskDatabase::DueDate, m_dueDate->date().toString(Qt::ISODate));
     if (!m_model->insertRecord(-1, record)) {
         databaseError(tr("Не удалось подготовить новую задачу"), m_model->lastError().text());
         return;
@@ -595,42 +687,9 @@ void MainWindow::addItem()
     }
 
     m_taskNameInput->clear();
+    m_hasDueDate->setChecked(false);
     m_taskNameInput->setFocus();
     setStatus(QString("Добавлено. Всего задач: %1").arg(m_model->rowCount()));
-
-    auto *seq = new QSequentialAnimationGroup(this);
-
-    QScrollBar *vsb = m_view->verticalScrollBar();
-
-    auto *par = new QParallelAnimationGroup;
-
-    auto *scrollToNew = new QPropertyAnimation(vsb, "value", this);
-    scrollToNew->setDuration(350);
-    scrollToNew->setStartValue(vsb->value());
-    scrollToNew->setEndValue(vsb->maximum());
-    scrollToNew->setEasingCurve(selectedEasing());
-
-    auto *pulse = new QPropertyAnimation(m_progressWidget, "pulse", this);
-    pulse->setDuration(350);
-    pulse->setStartValue(1.0);
-    pulse->setEndValue(1.25);
-    pulse->setEasingCurve(QEasingCurve::OutQuad);
-
-    par->addAnimation(scrollToNew);
-    par->addAnimation(pulse);
-
-    auto *pause = new QPauseAnimation(400);
-
-    auto *scrollBack = new QPropertyAnimation(vsb, "value", this);
-    scrollBack->setDuration(350);
-    scrollBack->setStartValue(vsb->maximum());
-    scrollBack->setEndValue(0);
-    scrollBack->setEasingCurve(QEasingCurve::InOutQuad);
-
-    seq->addAnimation(par);
-    seq->addAnimation(pause);
-    seq->addAnimation(scrollBack);
-    seq->start(QAbstractAnimation::DeleteWhenStopped);
 
     m_notification->showAnimated(QString("Задача добавлена: %1").arg(text));
 
@@ -685,6 +744,7 @@ void MainWindow::clearAll()
     }
     m_model->revertAll();
     m_model->select();
+    updateProgress();
     setStatus(tr("Список очищен."));
     m_notification->showAnimated(tr("Список очищен"));
     logUserAction(tr("Список задач очищен"));
@@ -783,8 +843,12 @@ void MainWindow::applySearch(const QString &text)
     }
     pattern += QLatin1Char('*');
     pattern.replace(QLatin1Char(39), QStringLiteral("''"));
-    const QString escapedField = QStringLiteral("title GLOB '%1'").arg(pattern);
-    m_model->setFilter(text.trimmed().isEmpty() ? QString() : escapedField);
+    QStringList filters;
+    if (!text.trimmed().isEmpty())
+        filters.append(QStringLiteral("title GLOB '%1'").arg(pattern));
+    if (m_statusFilter->currentIndex() == 1) filters.append(QStringLiteral("completed=0"));
+    if (m_statusFilter->currentIndex() == 2) filters.append(QStringLiteral("completed=1"));
+    m_model->setFilter(filters.join(QStringLiteral(" AND ")));
     if (m_model->lastError().isValid()) {
         databaseError(tr("Ошибка поиска"), m_model->lastError().text());
         return;
@@ -867,6 +931,7 @@ bool MainWindow::saveTasks(bool interactive)
         return fail(error);
     }
     m_autoSaveFailed = false;
+    updateProgress();
     qInfo().noquote() << "[SQLITE] сохранено:" << m_database.taskCount();
     return true;
 }
@@ -892,15 +957,6 @@ void MainWindow::setStatus(const QString &text) {
 void MainWindow::moveMovableWidget() {}
 void MainWindow::deletePanel() {}
 void MainWindow::demoDetaching() {}
-
-// ============================================================
-// ЛР8: вспомогалка — выбранная кривая
-// ============================================================
-QEasingCurve MainWindow::selectedEasing() const
-{
-    return QEasingCurve(static_cast<QEasingCurve::Type>(
-        m_easingCombo->currentData().toInt()));
-}
 
 void MainWindow::exchangeTasks(bool importing, bool xml)
 {
@@ -971,4 +1027,65 @@ void MainWindow::exchangeTasks(bool importing, bool xml)
     updateProgress();
     qDebug() << "[IMPORT]" << label << "восстановлено задач:" << records.size();
     setStatus(tr("Импорт %1: восстановлено %2 задач.").arg(label).arg(records.size()));
+}
+
+
+void MainWindow::startLinkImport()
+{
+    if (!m_dbReady || m_importRunning || m_download->isActive()) return;
+    bool accepted = false;
+    const auto link = QInputDialog::getText(this, tr("Загрузить JSON по HTTPS"),
+        tr("Ссылка на JSON-файл TaskTracker. Данные ваших задач не отправляются."),
+        QLineEdit::Normal, QString(), &accepted);
+    if (!accepted) return;
+    if (m_download->start(link))
+        setStatus(tr("Загрузка списка задач по HTTPS…"));
+}
+
+void MainWindow::previewLinkImport(const QByteArray &bytes)
+{
+    if (!m_dbReady || m_importRunning) {
+        setStatus(tr("Список по ссылке не применён: идёт другой импорт."));
+        return;
+    }
+    QString error;
+    TaskExchange::Records records;
+    if (!TaskExchange::decode(bytes, TaskExchange::Format::Json, records, error) || records.isEmpty()) {
+        QMessageBox::warning(this, tr("Нет задач для добавления"),
+                             error.isEmpty() ? tr("В файле нет задач.") : error);
+        return;
+    }
+    if (!TaskExchange::validateNew(records, error)) {
+        QMessageBox::warning(this, tr("Не удалось проверить задачи"), error);
+        return;
+    }
+    QDialog preview(this);
+    preview.setWindowTitle(tr("Проверка списка перед добавлением"));
+    auto *layout = new QVBoxLayout(&preview);
+    layout->addWidget(new QLabel(tr("Загружено задач: %1. Текущий список не заменяется.").arg(records.size()), &preview));
+    auto *text = new QPlainTextEdit(&preview);
+    text->setReadOnly(true);
+    QStringList lines;
+    for (const auto &record : records)
+        lines.append(tr("%1 — приоритет %2 — %3 — срок: %4").arg(record.title.trimmed()).arg(record.priority)
+                         .arg(record.completed ? tr("готово") : tr("активна"),
+                              record.dueDate.isValid() ? record.dueDate.toString(Qt::ISODate) : tr("нет")));
+    text->setPlainText(lines.join(QLatin1Char('\n')));
+    layout->addWidget(text);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &preview);
+    buttons->button(QDialogButtonBox::Ok)->setText(tr("Добавить задачи"));
+    buttons->button(QDialogButtonBox::Cancel)->setDefault(true);
+    layout->addWidget(buttons);
+    connect(buttons, &QDialogButtonBox::accepted, &preview, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &preview, &QDialog::reject);
+    if (preview.exec() != QDialog::Accepted || m_importRunning || !saveTasks(true)) return;
+    if (!TaskExchange::appendNew(m_database.connection(), records, error)) {
+        databaseError(tr("Добавление отменено: список не изменён"), error);
+        return;
+    }
+    if (!m_model->select())
+        databaseError(tr("Задачи добавлены, но таблица не обновилась"), m_model->lastError().text());
+    updateProgress();
+    setStatus(tr("Добавлено по ссылке: %1 задач.").arg(records.size()));
+    logUserAction(tr("Добавлено задач по HTTPS: %1").arg(records.size()));
 }
