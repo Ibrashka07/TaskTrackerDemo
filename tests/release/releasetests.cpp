@@ -6,6 +6,8 @@
 #include "mainwindow.h"
 #include "progresswidget.h"
 #include "udpsyncprotocol.h"
+#include "udpsync.h"
+#include "udpsyncwindow.h"
 
 #include <QIntValidator>
 #include <QAction>
@@ -21,6 +23,11 @@
 #include <QSqlQuery>
 #include <QSqlDatabase>
 #include <QStandardItemModel>
+#include <QLabel>
+#include <QListWidget>
+#include <QTextBrowser>
+#include <QToolButton>
+#include <QUdpSocket>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -281,6 +288,118 @@ private slots:
             QVERIFY(ring);
             QVERIFY(ring->accessibleName().contains(QStringLiteral("2 из 5")));
         }
+    }
+
+    void chatUi() {
+        UdpSyncWindow chat;
+        chat.show();
+        auto *transport = chat.findChild<UdpSync *>(QStringLiteral("localChatTransport"));
+        auto *panel = chat.findChild<QWidget *>(QStringLiteral("chatConnectionPanel"));
+        auto *toggle = chat.findChild<QToolButton *>(QStringLiteral("chatSettingsToggle"));
+        auto *browser = chat.findChild<QTextBrowser *>(QStringLiteral("chatConversation"));
+        auto *send = chat.findChild<QPushButton *>(QStringLiteral("chatSend"));
+        auto *people = chat.findChild<QListWidget *>(QStringLiteral("chatPeerList"));
+        auto *heading = chat.findChild<QLabel *>(QStringLiteral("chatConversationTitle"));
+        QVERIFY(transport && panel && toggle && browser && send && people && heading);
+        QVERIFY(!transport->isRunning());
+        QVERIFY(panel->isHidden());
+        QVERIFY(!send->isEnabled());
+        QCOMPARE(people->count(), 0);
+        QTest::mouseClick(toggle, Qt::LeftButton);
+        QVERIFY(panel->isVisible());
+        QVERIFY(!transport->isRunning());
+        QTest::mouseClick(toggle, Qt::LeftButton);
+        QVERIFY(panel->isHidden());
+
+        const QHostAddress local(QHostAddress::LocalHost);
+        const auto name = QStringLiteral("<b>Проверка имени</b>");
+        const auto text = QStringLiteral("<img src='http://invalid.test/image'> & текст");
+        QVERIFY(QMetaObject::invokeMethod(&chat, "onMessageReceived", Qt::DirectConnection,
+                                           Q_ARG(QString, name), Q_ARG(QString, text),
+                                           Q_ARG(QHostAddress, local), Q_ARG(quint16, 45559),
+                                           Q_ARG(QString, QStringLiteral("synthetic-one"))));
+        QCOMPARE(people->count(), 1);
+        QVERIFY(people->item(0)->text().contains(QStringLiteral("1 новых")));
+        people->setCurrentRow(0);
+        QCOMPARE(people->item(0)->text(), name);
+        QCOMPARE(heading->text(), name);
+        QCOMPARE(heading->textFormat(), Qt::PlainText);
+        QVERIFY(browser->toPlainText().contains(text));
+        QVERIFY(!browser->toHtml().contains(QStringLiteral("<img src=")));
+        QVERIFY(browser->isVisible());
+        QVERIFY(panel->isHidden());
+        QVERIFY(!send->isEnabled());
+        QVERIFY(!transport->isRunning());
+    }
+
+    // Explicit, local integration proof only; this live-network case is NOT
+    // registered in CTest, so ordinary unit tests do not bind or broadcast.
+    void chatLoopback() {
+        QUdpSocket checkFirst, checkSecond;
+        if (!checkFirst.bind(QHostAddress::AnyIPv4, UdpSyncProtocol::kDefaultChatPort, QUdpSocket::DontShareAddress)
+            || !checkSecond.bind(QHostAddress::AnyIPv4, UdpSyncProtocol::kSecondChatPort, QUdpSocket::DontShareAddress))
+            QSKIP("Default UDP ports are in use; an existing chat was not touched.");
+        checkFirst.close();
+        checkSecond.close();
+        UdpSyncWindow left;
+        UdpSyncWindow right;
+        const auto leftName = QStringLiteral("Демо · Анна");
+        const auto rightName = QStringLiteral("Демо · Борис");
+        left.findChild<QLineEdit *>(QStringLiteral("chatLocalName"))->setText(leftName);
+        right.findChild<QLineEdit *>(QStringLiteral("chatLocalName"))->setText(rightName);
+        left.show();
+        right.show();
+        left.autoStart();
+        right.autoStart();
+        auto *leftNet = left.findChild<UdpSync *>();
+        auto *rightNet = right.findChild<UdpSync *>();
+        QVERIFY(leftNet && rightNet);
+        QVERIFY(leftNet->isRunning() && rightNet->isRunning());
+        QCOMPARE(leftNet->chatPort(), UdpSyncProtocol::kDefaultChatPort);
+        QCOMPARE(rightNet->chatPort(), UdpSyncProtocol::kSecondChatPort);
+        auto *leftPeers = left.findChild<QListWidget *>(QStringLiteral("chatPeerList"));
+        auto *rightPeers = right.findChild<QListWidget *>(QStringLiteral("chatPeerList"));
+        QVERIFY(leftPeers && rightPeers);
+        QTRY_VERIFY_WITH_TIMEOUT(!leftPeers->findItems(rightName, Qt::MatchExactly).isEmpty(), 2500);
+        QTRY_VERIFY_WITH_TIMEOUT(!rightPeers->findItems(leftName, Qt::MatchExactly).isEmpty(), 2500);
+        leftPeers->setCurrentItem(leftPeers->findItems(rightName, Qt::MatchExactly).first());
+        rightPeers->setCurrentItem(rightPeers->findItems(leftName, Qt::MatchExactly).first());
+        auto *leftBox = left.findChild<QTextBrowser *>(QStringLiteral("chatConversation"));
+        auto *rightBox = right.findChild<QTextBrowser *>(QStringLiteral("chatConversation"));
+        auto *leftInput = left.findChild<QLineEdit *>(QStringLiteral("chatComposer"));
+        auto *rightInput = right.findChild<QLineEdit *>(QStringLiteral("chatComposer"));
+        QVERIFY(leftBox && rightBox && leftInput && rightInput);
+        QVERIFY(leftInput->isEnabled() && rightInput->isEnabled());
+
+        const auto first = QStringLiteral("Привет! Проверим список задач?");
+        const auto second = QStringLiteral("Да, всё готово к проверке.");
+        leftInput->setText(first);
+        QTest::keyClick(leftInput, Qt::Key_Return);
+        QTRY_VERIFY_WITH_TIMEOUT(rightBox->toPlainText().contains(first), 2500);
+        QTRY_VERIFY_WITH_TIMEOUT(leftBox->toPlainText().contains(QStringLiteral("Доставлено")), 2500);
+        rightInput->setText(second);
+        auto *rightSend = right.findChild<QPushButton *>(QStringLiteral("chatSend"));
+        QVERIFY(rightSend && rightSend->isEnabled());
+        QTest::mouseClick(rightSend, Qt::LeftButton);
+        QTRY_VERIFY_WITH_TIMEOUT(leftBox->toPlainText().contains(second), 2500);
+        QTRY_VERIFY_WITH_TIMEOUT(rightBox->toPlainText().contains(QStringLiteral("Доставлено")), 2500);
+        const auto leftHistory = leftBox->toPlainText(), rightHistory = rightBox->toPlainText();
+        const auto delivered = QStringLiteral("Доставлено");
+        QVERIFY(leftHistory.indexOf(first) < leftHistory.indexOf(delivered));
+        QVERIFY(leftHistory.indexOf(delivered) < leftHistory.indexOf(second));
+        QVERIFY(rightHistory.indexOf(first) < rightHistory.indexOf(second));
+        QVERIFY(rightHistory.indexOf(second) < rightHistory.indexOf(delivered));
+        QVERIFY(left.findChild<QWidget *>(QStringLiteral("chatConnectionPanel"))->isHidden());
+        QVERIFY(right.findChild<QWidget *>(QStringLiteral("chatConnectionPanel"))->isHidden());
+
+        const QDir proof(qEnvironmentVariable("TASKTRACKER_CHAT_PROOF_DIR"));
+        if (qEnvironmentVariableIsSet("TASKTRACKER_CHAT_PROOF_DIR") && proof.exists()) {
+            QVERIFY(left.grab().save(proof.filePath(QStringLiteral("chat-anna.png"))));
+            QVERIFY(right.grab().save(proof.filePath(QStringLiteral("chat-boris.png"))));
+        }
+        left.shutdown();
+        right.shutdown();
+        QVERIFY(!leftNet->isRunning() && !rightNet->isRunning());
     }
 
     void udpProtocol() {
