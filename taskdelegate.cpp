@@ -37,8 +37,14 @@ void TaskDelegate::setModelData(QWidget *editor, QAbstractItemModel *model, cons
     }
     // ЗАЩИТА: Сохраняем текст обратно в МОДЕЛЬ.
     if (auto *le = qobject_cast<QLineEdit*>(editor)) {
-        model->setData(index, le->text(), Qt::EditRole);
-        qDebug() << "[EDITOR] Задача сохранена:" << le->text();
+        if (!InputValidation::required(le)) {
+            qWarning() << "[VALIDATION] Пустое или недопустимое название в таблице";
+            return;
+        }
+        if (model->setData(index, le->text().trimmed(), Qt::EditRole))
+            qDebug() << "[EDITOR] Название изменено в модели";
+        else
+            qWarning() << "[EDITOR] Модель не приняла название";
     }
 }
 

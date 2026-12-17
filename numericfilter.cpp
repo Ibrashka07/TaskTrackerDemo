@@ -30,7 +30,9 @@ bool NumericFilter::eventFilter(QObject *watched, QEvent *event)
         }
 
         // 2. Ctrl-комбинации: не ломаем копирование/выделение/отмену.
-        if (ke->modifiers() & Qt::ControlModifier) return false;
+        if (ke->modifiers() & (Qt::ControlModifier | Qt::MetaModifier | Qt::AltModifier))
+            return false;
+        if (ke->text().isEmpty()) return false;
 
         // 3. Символы: только цифры.
         if (!isDigitsOnly(ke->text())) {

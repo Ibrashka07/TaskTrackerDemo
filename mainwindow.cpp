@@ -13,6 +13,7 @@
 #include <QHeaderView>
 #include <QSqlError>
 #include <QSqlRecord>
+#include <QPersistentModelIndex>
 #include <QSignalBlocker>
 #include <utility>
 #include "taskdelegate.h"   // НОВОЕ (ЛР5)
@@ -74,6 +75,7 @@ MainWindow::MainWindow(QWidget *parent)
     }
     if (m_dbReady) {
         setStatus(tr("В базе SQLite: %1 задач").arg(m_database.taskCount()));
+        qDebug() << "[TASKS] База открыта, задач:" << m_database.taskCount();
         setupAutoSave();
         setupThread();
     } else {
@@ -169,7 +171,7 @@ void MainWindow::setupUi()
     m_taskPriorityInput->installEventFilter(m_numericFilter);
     connect(m_numericFilter, &NumericFilter::inputBlocked, this, [this](const QString &reason) {
         setStatus("Заблокировано: " + reason);
-        logUserAction("Попытка ввода: " + reason);
+        qWarning().noquote() << "[VALIDATION]" << reason;
     });
 
     auto *priorityRow = new QHBoxLayout();
@@ -305,6 +307,7 @@ void MainWindow::setupUi()
     auto *weatherBtn = new QPushButton(tr("Погода…"), this);
     m_rootLayout->addWidget(weatherBtn);
     connect(weatherBtn, &QPushButton::clicked, this, [this] {
+        logUserAction(tr("Открыто окно погоды"));
         if (!m_weatherWindow)
             m_weatherWindow = new TrackerWeather(this);
         m_weatherWindow->show();
@@ -314,12 +317,14 @@ void MainWindow::setupUi()
     m_udpWindow = new UdpSyncWindow(this);
     m_udpWindow->setObjectName(QStringLiteral("trackerUdpChat"));
     connect(chatBtn, &QPushButton::clicked, this, [this] {
+        logUserAction(tr("Открыт UDP-чат"));
         m_udpWindow->show();
         m_udpWindow->raise();
         m_udpWindow->activateWindow();
     });
     QTimer::singleShot(0, m_udpWindow, &UdpSyncWindow::autoStart);
     connect(filesBtn, &QPushButton::clicked, this, [this] {
+        logUserAction(tr("Открыт файловый менеджер"));
         FileManager manager(this);
         manager.exec();
     });
@@ -442,6 +447,7 @@ void MainWindow::startImportFromFile()
     m_cancelImportBtn->setEnabled(true);
     setStatus("Импорт запущен...");
 
+    logUserAction(tr("Запущен импорт TXT"));
     emit startImport(path); // Отправляем сигнал в поток
 }
 
@@ -490,6 +496,7 @@ void MainWindow::onImportFinished(int totalTasks, qint64 elapsedMs)
     }
     setStatus(tr("Импорт завершён: %1 задач за %2 мс").arg(totalTasks).arg(elapsedMs));
     m_notification->showAnimated(tr("Импортировано: %1").arg(totalTasks));
+    logUserAction(tr("Импорт TXT завершён: %1 задач").arg(totalTasks));
     updateProgress();
 }
 
@@ -501,6 +508,7 @@ void MainWindow::onImportError(const QString &message)
     m_importBtn->setEnabled(true);
     m_cancelImportBtn->setEnabled(false);
 
+    qWarning().noquote() << "[IMPORT]" << message;
     setStatus("Ошибка: " + message);
     QMessageBox::critical(this, "Ошибка импорта", message);
 }
@@ -604,14 +612,14 @@ void MainWindow::addItem()
 
     m_notification->showAnimated(QString("Задача добавлена: %1").arg(text));
 
-    logUserAction("Задача добавлена: " + text);
+    logUserAction(tr("Задача добавлена"));
     updateProgress();
 }
 
 void MainWindow::removeSelected()
 {
     if (!m_dbReady || m_importRunning) return;
-    const auto current = m_view->currentIndex().siblingAtColumn(TaskDatabase::Title);
+    const QPersistentModelIndex current(m_view->currentIndex().siblingAtColumn(TaskDatabase::Title));
     if (!current.isValid()) {
         setStatus("Ничего не выбрано для удаления!");
         return;
@@ -621,6 +629,12 @@ void MainWindow::removeSelected()
                                        "Удалить задачу: " + text + "?",
                                        QMessageBox::Yes | QMessageBox::No);
     if (reply == QMessageBox::Yes) {
+        if (!current.isValid() || current.model() != m_model || m_importRunning) {
+            qWarning() << "[TASKS] Удаление отменено: запись изменилась во время диалога";
+            setStatus(tr("Список обновился. Выберите задачу ещё раз."));
+            return;
+        }
+        Q_ASSERT(current.row() >= 0 && current.row() < m_model->rowCount());
         if (!m_model->removeRow(current.row())) {
             databaseError(tr("Не удалось удалить задачу"), m_model->lastError().text());
             return;
@@ -631,7 +645,7 @@ void MainWindow::removeSelected()
         }
         setStatus("Задача удалена.");
         m_notification->showAnimated(QString("Задача удалена: %1").arg(text));
-        logUserAction("Задача удалена: " + text);
+        logUserAction(tr("Задача удалена"));
         updateProgress();
     }
 }
@@ -651,6 +665,7 @@ void MainWindow::clearAll()
     m_model->select();
     setStatus(tr("Список очищен."));
     m_notification->showAnimated(tr("Список очищен"));
+    logUserAction(tr("Список задач очищен"));
 }
 
 // ============================================================
@@ -659,16 +674,24 @@ void MainWindow::clearAll()
 void MainWindow::editSelectedTask()
 {
     if (!m_dbReady || m_importRunning) return;
-    const auto current = m_view->currentIndex().siblingAtColumn(TaskDatabase::Title);
+    const QPersistentModelIndex current(m_view->currentIndex().siblingAtColumn(TaskDatabase::Title));
     if (!current.isValid()) return;
 
     const QString oldText = current.data().toString();
     QString newText;
     if (m_editDialog->editTask(oldText, newText) && newText != oldText) {
-        m_model->setData(current, newText, Qt::EditRole);
+        if (!current.isValid() || current.model() != m_model || m_importRunning) {
+            qWarning() << "[TASKS] Правка отменена: запись изменилась во время диалога";
+            setStatus(tr("Список обновился. Выберите задачу ещё раз."));
+            return;
+        }
+        if (!m_model->setData(current, newText, Qt::EditRole)) {
+            databaseError(tr("Не удалось применить правку"), m_model->lastError().text());
+            return;
+        }
         setStatus(QString("Задача изменена: %1").arg(newText));
         m_notification->showAnimated(QString("Задача изменена: %1").arg(newText));
-        logUserAction("Задача изменена: " + oldText + " -> " + newText);
+        logUserAction(tr("Название задачи изменено"));
     }
 }
 
@@ -834,8 +857,7 @@ void MainWindow::setupAutoSave()
 }
 
 void MainWindow::logUserAction(const QString &action) {
-    const QString timestamp = QDateTime::currentDateTime().toString("hh:mm:ss");
-    qDebug() << "[USER ACTION]" << timestamp << action;
+    qDebug().noquote() << "[USER ACTION]" << action;
 }
 
 void MainWindow::setStatus(const QString &text) {
@@ -883,20 +905,24 @@ void MainWindow::exchangeTasks(bool importing, bool xml)
         if (QFileInfo(path).suffix().isEmpty()) path += QLatin1Char('.') + suffix;
         if (!saveTasks(true)) return;
         if (!readAll(m_database.connection(), records, error)) {
+            qWarning().noquote() << "[EXPORT]" << label << error;
             QMessageBox::warning(this, tr("Экспорт не выполнен"), error);
             return;
         }
         const auto data = encode(records, format);
         if (data.isEmpty() || !save(path, data, error)) {
+            qWarning().noquote() << "[EXPORT]" << label << "Файл не записан:" << error;
             QMessageBox::warning(this, tr("Экспорт не выполнен"),
                 error.isEmpty() ? tr("Название задачи содержит символ, недопустимый в XML.") : error);
             return;
         }
+        qDebug() << "[EXPORT]" << label << "задач:" << records.size();
         setStatus(tr("Экспорт %1: %2 задач, %3 байт.").arg(label).arg(records.size()).arg(data.size()));
         return;
     }
     QByteArray bytes;
     if (!load(path, bytes, error) || !decode(bytes, format, records, error)) {
+        qWarning().noquote() << "[IMPORT]" << label << error;
         QMessageBox::warning(this, tr("Импорт не выполнен"), error);
         return;
     }
@@ -918,5 +944,6 @@ void MainWindow::exchangeTasks(bool importing, bool xml)
         return;
     }
     updateProgress();
+    qDebug() << "[IMPORT]" << label << "восстановлено задач:" << records.size();
     setStatus(tr("Импорт %1: восстановлено %2 задач.").arg(label).arg(records.size()));
 }
