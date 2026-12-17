@@ -11,6 +11,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 qt_add_executable(TaskTrackerDemo
     main.cpp
+    applog.cpp applog.h inputvalidation.h
     mainwindow.cpp mainwindow.h
     numericfilter.cpp numericfilter.h
     progresswidget.cpp progresswidget.h
