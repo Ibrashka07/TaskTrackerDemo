@@ -54,7 +54,7 @@ cmake --build --preset release
 
 ## ЛР №10 · Хранение данных и файловый менеджер (КТ-4.1)
 
-Откройте TaskTrackerDemo.pro в Qt Creator с комплектом Desktop Qt 6. Сохраните задачу кнопкой «Сохранить», закройте окно и запустите программу снова. Сохраняется список названий задач, как в существующей QStringListModel. Запись производится через QSaveFile, чтение проверяет версию, структуру и элементы JSON. Повреждённый файл не перезаписывается автоматически.
+Для этой демонстрации откройте CMakeLists.txt в Qt Creator с комплектом Desktop Qt 6. Сохраните задачу кнопкой «Сохранить», закройте окно и запустите программу снова. Сохраняется список названий задач, как в существующей QStringListModel. Запись производится через QSaveFile, чтение проверяет версию, структуру и элементы JSON. Повреждённый файл не перезаписывается автоматически.
 
 AppDataLocation / tasks.json: macOS — ~/Library/Application Support/University/TaskTrackerDemo; Linux — $XDG_DATA_HOME/University/TaskTrackerDemo (обычно ~/.local/share/University/TaskTrackerDemo); Windows — %APPDATA%\University\TaskTrackerDemo. Конкретный путь выводит строка [JSON] в журнале.
 
@@ -62,7 +62,7 @@ AppDataLocation / tasks.json: macOS — ~/Library/Application Support/University
 
 ## ЛР №11 · SQLite и редактируемая таблица
 
-Откройте TaskTrackerDemo.pro в Qt Creator с комплектом Qt 6. Требуются Qt Widgets,
+Для этой демонстрации откройте CMakeLists.txt в Qt Creator с комплектом Qt 6. Требуются Qt Widgets,
 Qt SQL и драйвер QSQLITE. Первый запуск создаёт tasks.sqlite в AppDataLocation и
 однократно переносит задачи из прежнего tasks.json. JSON не перезаписывается.
 Старые совпадающие названия сохраняются; новые дубликаты блокируются. Прежний
@@ -85,7 +85,7 @@ Windows — %APPDATA%\University\TaskTrackerDemo.
 
 ## ЛР №12 · Локальный UDP-чат
 
-Откройте TaskTrackerDemo.pro в Qt Creator с комплектом Qt 6. Модуль Qt
+Для этой демонстрации откройте CMakeLists.txt в Qt Creator с комплектом Qt 6. Модуль Qt
 Network нужен дополнительно к Qt Widgets и Qt SQL. Кнопка «Локальный
 UDP-чат…» открывает чат, не меняя задачи в SQLite. При запуске трекера
 сеть пробует порт 45554, а если он занят — 45555; обнаружение слушает
@@ -113,6 +113,15 @@ UDP-чат…» открывает чат, не меняя задачи в SQLit
 в подкаталоге weather-cache каталога AppDataLocation, не в базе задач.
 Кнопка «Отмена» отменяет сетевой запрос. Источник данных:
 https://open-meteo.com/ (CC BY 4.0).
+
+## ЛР №15 · Отладка и проверка ввода (КТ-6.1)
+
+Журнал Qt пишется в файл log.txt внутри AppDataLocation. Точный системный
+каталог можно посмотреть, наведя на кнопку проверки уведомления; на macOS
+это обычно ~/Library/Application Support/University/TaskTrackerDemo. Приоритет
+принимает числа 1–5, а название задачи не может быть пустым или из пробелов.
+Обработка ошибок ввода работает и в Release; Q_ASSERT проверяет контракты
+кода в Debug. [Проверки и разбор ошибок](docs/lab15-debug.md).
 
 ## ЛР №16 · CMake и дистрибутивы (КТ-6.2)
 
